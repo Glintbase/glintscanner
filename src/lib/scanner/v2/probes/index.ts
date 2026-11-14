@@ -6,7 +6,7 @@
  * Final Score = min(100, round((S_base_earned + S_bonus_earned) / (D_archetype_base + S_bonus_earned) * 100))
  */
 
-import { classifyArchetype, ArchetypeProfile, ArchetypeInput } from '../archetype';
+import { classifyArchetype, normalizeArchetypeOverride, ArchetypeProfile, ArchetypeInput } from '../archetype';
 import { probeDiscovery, DiscoveryProbeResult } from './discovery';
 import { probeAccess, AccessProbeResult } from './access';
 import { probeUsability, UsabilityProbeResult } from './usability';
@@ -234,12 +234,13 @@ export async function runArs3ProbesDetailed(
   const spec = options.spec || 'ars';
   const kind = options.kind || 'auto';
 
-  // 1. Determine site archetype & base denominator
-  const archetype = classifyArchetype({
-    url,
-    kindOverride: kind,
-    ...options.archetypeInput,
-  });
+  // 1. Determine site archetype & base denominator. Callers usually pass only the URL, so the
+  // archetype is refined from the homepage once the access probe has fetched it (ARS 3.4); before
+  // 3.4 every bare-domain scan fell through to the devtool default.
+  const archetypeInput: ArchetypeInput = { url, kindOverride: kind, ...options.archetypeInput };
+  let archetype = classifyArchetype(archetypeInput);
+  const refineFromHomepage =
+    normalizeArchetypeOverride(archetypeInput.kindOverride) === 'auto' && !archetypeInput.html && !archetypeInput.text;
 
   // Helpers for layer score calculation
   const computeLayerBase = (checks: CheckResult[], maxLayerWeight: number) => {
@@ -289,18 +290,25 @@ export async function runArs3ProbesDetailed(
   };
 
   // 2. Execute 4 Layer probes in parallel with real-time layer callbacks
-  const discoveryPromise = probeDiscovery(url, baseLocalContext).then((d) => alignWithRegistry(d, baseLocalContext.isLocalCodebase)).then((d) => {
-    const l1Base = computeLayerBase(d.checks, archetype.layerWeights.discovery);
-    const s = makeLayerSummary('discovery', 'Layer 1: Discovery', l1Base, d.checks, archetype.layerWeights.discovery);
-    options.onLayerComplete?.('discovery', s);
-    return d;
-  });
-
   const accessPromise = probeAccess(url, baseLocalContext).then((a) => alignWithRegistry(a, baseLocalContext.isLocalCodebase)).then((a) => {
+    if (refineFromHomepage && a.homepageSignals) {
+      archetype = classifyArchetype({ ...archetypeInput, ...a.homepageSignals });
+    }
     const l2Base = computeLayerBase(a.checks, archetype.layerWeights.access);
     const s = makeLayerSummary('access', 'Layer 2: Access & Understanding', l2Base, a.checks, archetype.layerWeights.access);
     options.onLayerComplete?.('access', s);
     return a;
+  });
+
+  // Discovery runs in parallel; its layer summary waits for the archetype refined above.
+  const discoveryPromise = Promise.all([
+    probeDiscovery(url, baseLocalContext).then((d) => alignWithRegistry(d, baseLocalContext.isLocalCodebase)),
+    accessPromise.catch(() => undefined),
+  ]).then(([d]) => {
+    const l1Base = computeLayerBase(d.checks, archetype.layerWeights.discovery);
+    const s = makeLayerSummary('discovery', 'Layer 1: Discovery', l1Base, d.checks, archetype.layerWeights.discovery);
+    options.onLayerComplete?.('discovery', s);
+    return d;
   });
 
   const usabilityPromise = accessPromise.then(async (a) => {

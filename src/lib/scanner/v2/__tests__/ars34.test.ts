@@ -13,7 +13,9 @@ import { probeDiscovery } from '../probes/discovery';
 import { probeUsability, webMcpScriptUrls } from '../probes/usability';
 import { probePayments } from '../probes/payments';
 import { probeMcpServer } from '../mcpProbe';
-import { contentSignalConsistency } from '../probes/index';
+import { contentSignalConsistency, runArs3ProbesDetailed } from '../probes/index';
+import { homepageSignals, findChallengeMarker } from '../probes/access';
+import { classifyArchetype } from '../archetype';
 import { getAllChecks, getChecksForLayer } from '../probes/registry';
 import { inspectOpenApi } from '../openapiInspect';
 
@@ -563,5 +565,73 @@ describe('S7: OpenAPI-derived checks, GraphQL and MPP', () => {
     mockFetch(() => undefined);
     c = byId((await probePayments('https://shop.dev', 'ecommerce')).checks);
     expect(c.get('mpp-support')!.status).toBe('warn');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Archetype from the observed homepage (found by the 3.4 dry run: every bare-domain scan was devtool)
+// ---------------------------------------------------------------------------
+describe('archetype is refined from the homepage', () => {
+  const SHOPIFY = '<html><head><title>Lashes</title><link href="//cdn.shopify.com/s/files/1/0001/theme.css"></head><body><h1>Lash kits</h1><p>$24.00</p><button>Add to cart</button></body></html>';
+
+  it('detects store platforms from store assets, not from a vendor name', () => {
+    expect(homepageSignals(SHOPIFY, 'Lash kits $24.00 Add to cart').commercePlatform).toBe('Shopify');
+    expect(homepageSignals('<script src="https://cdn11.bigcommerce.com/s-abc123/stencil/x.js"></script>', '').commercePlatform).toBe('BigCommerce');
+    expect(homepageSignals('<h1>BigCommerce and Shopify alternatives</h1>', 'BigCommerce and Shopify alternatives').commercePlatform).toBeUndefined();
+    const ld = '<script type="application/ld+json">{"@type":"Product","name":"Chair","offers":{"price":"10"}}</script>';
+    expect(homepageSignals(ld, '').commercePlatform).toBe('schema.org Product offers');
+  });
+
+  it('no longer reads SaaS pricing ("in order to") as a store', () => {
+    const saas = classifyArchetype({ url: 'https://api.example.com', text: 'Plans from $20 per month. Sign up in order to get an API key and use the SDK quickstart.' });
+    expect(saas.canonicalArchetype).toBe('api_devtool');
+    const store = classifyArchetype({ url: 'https://shop.example.com', text: 'Linen shirt $40.00 Add to cart' });
+    expect(store.canonicalArchetype).toBe('ecommerce');
+  });
+
+  it('scores a storefront as e-commerce, so the payments layer applies', async () => {
+    mockFetch((url) => (url === 'https://lashes.example.com' ? { body: SHOPIFY, contentType: 'text/html' } : undefined));
+    const { scorecard } = await runArs3ProbesDetailed('https://lashes.example.com');
+    expect(scorecard.archetype.canonicalArchetype).toBe('ecommerce');
+    expect(scorecard.archetype.reasons[0]).toMatch(/Shopify/);
+    expect(scorecard.layers.payments.applicable).toBe(true);
+    expect(scorecard.baseDenominator).toBe(100);
+  });
+
+  it('keeps an explicit archetype override', async () => {
+    mockFetch((url) => (url === 'https://lashes.example.com' ? { body: SHOPIFY } : undefined));
+    const { scorecard } = await runArs3ProbesDetailed('https://lashes.example.com', { archetypeInput: { kindOverride: 'docs_kb' } });
+    expect(scorecard.archetype.canonicalArchetype).toBe('docs_kb');
+  });
+
+  it('stays URL-based when the homepage was not observed', async () => {
+    mockFetch((url) => (url === 'https://walled.example.com' ? { ok: false, httpStatus: 403, body: SHOPIFY } : undefined));
+    const { scorecard } = await runArs3ProbesDetailed('https://walled.example.com');
+    expect(scorecard.archetype.canonicalArchetype).toBe('api_devtool');
+  });
+});
+
+describe('anti-crawler gate ignores captcha strings on pages that served content', () => {
+  const PROSE = '<p>' + 'Handmade lash kits and adhesives, shipped worldwide. '.repeat(12) + '</p>';
+  // Excerpt of the form script Shopify serves on storefronts (observed 2026-11-14).
+  const SHOPIFY_SCRIPT = "<script>const d=['recaptcha-v3-token','g-recaptcha-response','h-captcha-response','password'];</script>";
+
+  it('does not fail a 200 storefront whose script mentions g-recaptcha-response', async () => {
+    expect(findChallengeMarker(`<html><body><h1>Shop</h1>${PROSE}${SHOPIFY_SCRIPT}</body></html>`, { servedContent: true })).toBeUndefined();
+    mockFetch((url) => (url === 'https://store.example.com' ? { body: `<html><body><h1>Shop</h1>${PROSE}${SHOPIFY_SCRIPT}</body></html>` } : undefined));
+    const c = byId((await probeAccess('https://store.example.com')).checks);
+    expect(c.get('anti-crawler-challenge-free')!.status).toBe('pass');
+    expect(c.get('content-no-js')!.status).not.toBe('skip');
+  });
+
+  it('ignores a captcha widget on a content page form', () => {
+    expect(findChallengeMarker(`<h1>Contact</h1>${PROSE}<form><div class="g-recaptcha" data-sitekey="x"></div></form>`, { servedContent: true })).toBeUndefined();
+  });
+
+  it('still fails real interstitials: a 403 captcha page, a near-empty 200 challenge, an interstitial in markup', async () => {
+    expect(findChallengeMarker('<html><body><div class="h-captcha"></div></body></html>', { servedContent: false })).toBe('h-captcha');
+    expect(findChallengeMarker(`<div id="cf-challenge-running"></div>${PROSE}`, { servedContent: true })).toBe('cf-challenge');
+    mockFetch((url) => (url === 'https://walled.example.com' ? { ok: false, httpStatus: 403, body: '<html><head><title>Just a moment...</title></head><body><div class="g-recaptcha"></div></body></html>' } : undefined));
+    expect(byId((await probeAccess('https://walled.example.com')).checks).get('anti-crawler-challenge-free')!.status).toBe('fail');
   });
 });

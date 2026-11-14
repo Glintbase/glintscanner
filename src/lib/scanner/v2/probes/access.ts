@@ -16,6 +16,8 @@ export interface AccessProbeResult {
   /** The homepage served a bot challenge or HTTP 403 to the scanner, so its content was not observed. */
   homepageBlocked?: boolean;
   homepageStatus?: number;
+  /** Homepage title, meta description, visible text and storefront platform, for archetype classification. */
+  homepageSignals?: HomepageSignals;
   score: number;
   baseEarned: number;
   bonusEarned: number;
@@ -268,6 +270,65 @@ export function imageAltReport(html: string): { total: number; informative: numb
     if (altText !== undefined) withAlt++;
   }
   return { total: imgs.length, informative, withAlt };
+}
+
+/** Markers of a bot-challenge interstitial. */
+const INTERSTITIAL_MARKERS = [
+  'cf-browser-verification',
+  '/cdn-cgi/challenge-platform',
+  'cf-challenge',
+  '<title>just a moment...</title>',
+  'px-captcha',
+  '_incapsula_resource',
+];
+/** Captcha widgets: a challenge on an error or near-empty page, an ordinary form widget on a content page. */
+const CAPTCHA_WIDGETS = ['g-recaptcha', 'h-captcha'];
+
+/**
+ * The bot-challenge marker on a homepage response, if any. On an error or near-empty response any
+ * marker counts, as before ARS 3.4. On a 2xx page that served real content (`servedContent`), only an
+ * interstitial marker in the markup counts: script bodies are ignored (Shopify's form script contains
+ * the string 'g-recaptcha-response') and captcha widgets on forms are not a challenge.
+ */
+export function findChallengeMarker(html: string, opts: { servedContent: boolean }): string | undefined {
+  const lower = html.toLowerCase();
+  if (!opts.servedContent) return [...INTERSTITIAL_MARKERS, ...CAPTCHA_WIDGETS].find((m) => lower.includes(m));
+  const markup = lower.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/g, '');
+  return INTERSTITIAL_MARKERS.find((m) => markup.includes(m));
+}
+
+export interface HomepageSignals {
+  title?: string;
+  metaDescription?: string;
+  /** Visible text (scripts, styles and tags removed), capped. */
+  text: string;
+  /** Storefront platform whose store assets or markup the page carries. */
+  commercePlatform?: string;
+}
+
+/**
+ * Store-specific markers (asset paths or storefront globals), not brand mentions: a vendor's own
+ * marketing site mentions its name but doesn't load a store's assets.
+ */
+const COMMERCE_PLATFORMS: Array<[string, RegExp]> = [
+  ['Shopify', /cdn\.shopify\.com\/s\/files\/|\bShopify\.shop\s*=/],
+  ['BigCommerce', /cdn\d*\.bigcommerce\.com\/s-[a-z0-9]+\/|stencil-utils/i],
+  ['WooCommerce', /\/wp-content\/plugins\/woocommerce\/|\bwoocommerce-(?:page|cart|checkout)\b/i],
+  ['Magento / Adobe Commerce', /\bMagento_[A-Z]\w+\/|data-mage-init=/],
+  ['Salesforce Commerce Cloud', /\/on\/demandware\.(?:static|store)\//i],
+  ['PrestaShop', /\bprestashop\s*=\s*\{|\/modules\/ps_shoppingcart\//i],
+];
+
+/** JSON-LD that describes a product with an offer (schema.org Product / Offer). */
+const PRODUCT_JSON_LD = /<script\b[^>]*application\/ld\+json[^>]*>[\s\S]*?"@type"\s*:\s*"(?:Product|ProductGroup)"[\s\S]*?"offers"[\s\S]*?<\/script>/i;
+
+/** What the archetype classifier reads from an observed homepage. */
+export function homepageSignals(html: string, visibleText: string): HomepageSignals {
+  const title = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/\s+/g, ' ').trim();
+  const metaTag = (html.match(/<meta\b[^>]*\bname=["']?description["']?[^>]*>/i) || [])[0];
+  const metaDescription = metaTag?.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i)?.slice(1).find((v) => v !== undefined);
+  const platform = COMMERCE_PLATFORMS.find(([, re]) => re.test(html))?.[0] ?? (PRODUCT_JSON_LD.test(html) ? 'schema.org Product offers' : undefined);
+  return { title, metaDescription, text: visibleText.slice(0, 20_000), commercePlatform: platform };
 }
 
 /**
@@ -1152,22 +1213,11 @@ export async function probeAccess(
     evidence: { images: alt.total, informative: alt.informative, withAlt: alt.withAlt },
   });
 
-  const challengeMarkers = [
-    'cf-browser-verification',
-    '/cdn-cgi/challenge-platform',
-    'cf-challenge',
-    '<title>just a moment...</title>',
-    'g-recaptcha',
-    'h-captcha',
-    'px-captcha',
-    '_incapsula_resource',
-  ];
   // Challenge pages usually answer 403/503, whose bodies the main fetch discards; re-read them.
   const challengeRes = !homeRes.ok && !localContext?.isLocalCodebase && (homeRes.httpStatus === 403 || homeRes.httpStatus === 503 || homeRes.httpStatus === 429)
     ? await fetchResource(targetUrl, { timeoutMs: 4000, allowErrorBody: true, maxBytes: 200_000 })
     : homeRes;
-  const lowerHome = (challengeRes.body || rawHtml).toLowerCase();
-  const challengeMarker = challengeMarkers.find((m) => lowerHome.includes(m));
+  const challengeMarker = findChallengeMarker(challengeRes.body || rawHtml, { servedContent: Boolean(homeRes.ok) && proseLength >= 300 });
   const challengeHeader = (challengeRes.headers?.['cf-mitigated'] || homeRes.headers?.['cf-mitigated'] || '').toLowerCase() === 'challenge';
   const challenged = !localContext?.isLocalCodebase && (Boolean(challengeMarker) || challengeHeader);
   // A plain 403 on the homepage refuses the scanner just as a challenge does.
@@ -1244,6 +1294,7 @@ export async function probeAccess(
     targetReachable,
     homepageBlocked: blocked,
     homepageStatus: homeRes.httpStatus,
+    homepageSignals: homepageFailed || blocked || localContext?.isLocalCodebase ? undefined : homepageSignals(rawHtml, cleanProse),
     score,
     baseEarned,
     bonusEarned,
