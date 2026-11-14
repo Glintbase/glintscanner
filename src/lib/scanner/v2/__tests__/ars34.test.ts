@@ -635,3 +635,12 @@ describe('anti-crawler gate ignores captcha strings on pages that served content
     expect(byId((await probeAccess('https://walled.example.com')).checks).get('anti-crawler-challenge-free')!.status).toBe('fail');
   });
 });
+
+describe('archetype refinement only fills in a URL with no signal', () => {
+  it('keeps docs_kb for a /docs URL even when the page reads like a devtool', async () => {
+    const DEV = '<html><body><h1>Docs</h1><p>npm install acme. Get an API key, call the endpoints, see the SDK quickstart and webhook guide.</p></body></html>';
+    mockFetch((url) => (url === 'https://acme.dev/docs' ? { body: DEV } : undefined));
+    const { scorecard } = await runArs3ProbesDetailed('https://acme.dev/docs');
+    expect(scorecard.archetype.canonicalArchetype).toBe('docs_kb');
+  });
+});

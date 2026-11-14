@@ -10,32 +10,33 @@ Per the methodology, 3.4 scores are never published side by side with 3.3 scores
 
 | | `ars-3.3.1` | `ars-3.4.0` |
 |---|---:|---:|
-| Mean score | 49.7 | 49.8 |
-| Median score | 47 | 47 |
-| Mean base coverage | 55% | 66% |
-| Grades | A+ 0, A 1, B 26, C 18, D 45, F 16 | A+ 0, A 1, B 27, C 17, D 47, F 14 |
+| Mean score | 49.9 | 52.4 |
+| Median score | 47 | 55 |
+| Mean base coverage | 55% | 69% |
+| Grades | A+ 0, A 1, B 26, C 18, D 47, F 14 | A+ 0, A 1, B 35, C 19, D 38, F 13 |
 
-- **Median change:** +0 points (mean +0.1).
-- **Direction:** 21 up, 76 unchanged, 9 down.
-- **Change distribution:** -7: 1, -5: 1, -3: 1, -1: 6, 0: 76, +1: 18, +4: 1, +7: 2.
-- **Grade moves:** F → D (2), C → B (1); 103 companies keep their grade.
+- **Median change:** +0 points (mean +2.5).
+- **Direction:** 26 up, 68 unchanged, 12 down.
+- **Change distribution:** -4: 1, -3: 2, -2: 2, -1: 7, 0: 68, +1: 13, +2: 1, +9: 1, +10: 2, +17: 1, +23: 1, +25: 1, +27: 2, +29: 2, +32: 1, +37: 1.
+- **Grade moves:** D → B (8), F → D (2), D → C (2), D → F (1), C → B (1); 92 companies keep their grade.
 
-**Cause of each move** (`cause` column in `scores.csv`): rubric 11, mixed 16, noise 3, none 0, among the 30 companies that moved. *rubric*: only checks whose rules changed in 3.4 moved. *noise*: only checks with unchanged rules moved (latency, a page that timed out once, a robots.txt fetch), i.e. run-to-run variation between two scans a few hours apart. *mixed*: both. *none*: no check with points changed (a rounding effect of bonus or coverage).
+**Cause of each move** (`cause` column in `scores.csv`): rubric 10, mixed 24, noise 4, none 0, among the 38 companies that moved. *rubric*: only checks whose rules changed in 3.4 moved. *noise*: only checks with unchanged rules moved (latency, a page that timed out once, a robots.txt fetch), i.e. run-to-run variation between two scans a few hours apart. *mixed*: both. *none*: no check with points changed (a rounding effect of bonus or coverage).
+
+- **Archetype changes:** ohelenlashes.com (devtool → ecommerce), electricwheelchairshop.com (devtool → ecommerce), anywellshop.com (devtool → ecommerce).
+- **Anti-crawler gate lifted (pass in 3.4, fail in 3.3):** ohelenlashes.com, electricwheelchairshop.com, anywellshop.com, comfy.org, coreweave.com, emergent.sh, dodopayments.com, openrouter.ai, sarvam.ai, skild.ai, hippocraticai.com, replit.com.
 
 Some of the change on any one site is measurement noise (latency, a request that times out once); a ±1 move with no score-moving check change in `scores.csv` is noise, not rubric.
 
 ## Reading the results
 
-- **The rubric moves scores very little.** The median change is 0 and only 3 companies change grade. The removed checks were never measured (`na` / `skip`), so dropping them changes no layer's verifiable base points. What they do change is base coverage, 55% → 66% on average, because the registry no longer counts points that could never be earned.
-- **The largest rubric effect is `image-alt-prose`** (a 1-point base check): it passes on 52 companies and warns on 11, which explains most +1 / −1 moves. `mcp-app-registry` (warn on 36) is a bonus check, so it costs nothing.
-- **The ±4 to ±7 moves are mostly run-to-run variation, not rubric.** On ai.meta.com and imbue.com the robots.txt fetch differed between the two runs. On vercel.com, cognition.ai and bolt.new it was `developer-portal`, whose `/docs` / `/developers` probe has a 2 s timeout. On openai.com it was the soft-404 canary. These checks have the same rules in both versions. The `cause` column marks them.
-- **S5 (`.well-known` control):** 7 companies' `/.well-known/api-catalog` turned out to be a catch-all page (vaulted-app-six.vercel.app, windsurf.com, wandb.ai, pxxl.app, moonshot.ai, rewind-stores.com, prembly.com). In 3.3 those were a `warn` ("answers but is not a linkset") and are now `na` (not published). It's a bonus check either way, so scores don't move. No leaderboard company lost a pass to S5.
-- **S6 (edge-injected WebMCP):** `webmcp` passes on 7 companies instead of 5. The 2 new ones are ohelenlashes.com and electricwheelchairshop.com, which are storefronts with the edge-injected bridge script.
-- **S3:** 2 companies declare `io.modelcontextprotocol/skills` with a working `skills/list`: glean.com and huggingface.co.
-- **S1:** 1 company shows a Content-Signal conflict (replicate.com); 17 have consistent signals; 67 declare none.
-- **S2:** `ard-catalog` passes on the same 9 companies in both versions (via a draft-shaped manifest or the AI Catalog fallback); none flipped. `ard-entries-valid` (bonus) goes pass → warn on one company, **glintbase.dev itself**: its `/.well-known/ard.json` doesn't meet the draft's entry rules (`identifier`, `displayName`, `type`, exactly one of `url` / `data`). That's a fix for our own site before the release post.
-- **S4:** `markdown-alternate-link` newly passes on mintlify.com, ora.ai and zernio.com.
-- **Payments is `skip` on all 106** because 105 companies classify as `devtool` and 1 as `docs_kb`, including storefronts such as ohelenlashes.com, electricwheelchairshop.com and anywellshop.com. This is an archetype-classification issue, unchanged from 3.3, and it means `mpp-support` and the S5 effect on UCP/AP2 can't be observed on this leaderboard.
+- **Almost all of the movement comes from one fix: false bot-challenge gates.** In 3.3, 12 companies failed `anti-crawler-challenge-free` and were capped at 47 (and their homepage checks skipped as "not observed") although they served HTTP 200 with 1,900–16,000 characters of prose. The "challenge" was a string inside a script: Cloudflare's passive bot-detection script (`/cdn-cgi/challenge-platform`), which Cloudflare injects into ordinary pages, on 9 of them (comfy.org, coreweave.com, emergent.sh, dodopayments.com, openrouter.ai, sarvam.ai, skild.ai, hippocraticai.com, replit.com), and `'g-recaptcha-response'` in Shopify's form script on the 3 Shopify stores. Each was re-fetched on 2026-11-14 to confirm: status 200, no `cf-mitigated` header, markers only inside `<script>`. Gated companies drop from 33 to 21. Those 12 account for the +9 to +37 moves, the 8 D → B grade moves and the median rising from 47 to 55. The other 94 companies move by −4 to +2, mean −0.06.
+- **This is a correction to 3.3, not a reward.** These sites were readable by plain-fetch agents all along; 3.3 mis-measured them. Any published figure that counted leaderboard sites "walled" by the scanner's gate should be checked against this list. The Silent Wall study used its own harness and is not affected by this scanner check.
+- **Archetype:** the 3 Shopify storefronts (ohelenlashes.com, electricwheelchairshop.com, anywellshop.com) are now classified e-commerce (they were devtool by default), so the payments layer applies. All three pass `ucp-support`: Shopify serves a genuine UCP profile at `/.well-known/ucp`, and the random control path answers 404. No other company changed archetype (a docs-URL company that briefly flipped in testing was fixed before this run: the homepage only fills in when the URL gives no signal).
+- **The rubric otherwise moves little:** `image-alt-prose` (1-point base check) explains most ±1 moves. Of the 12 small drops (−1 to −4), 4 include an `image-alt-prose` warn (imbue.com, cerebrium.ai, elevenlabs.io, typesafe.ai); the rest come from checks whose rules did not change and that varied between runs: latency, `developer-portal` (aws.amazon.com), `content-no-js` (ollama.com), the MCP probe (telnyx.com), `llms-txt-links-resolve` (arrivl.ai). See the `cause` column. The one D → F move, ai.meta.com 28 → 27, is a latency check.
+- **Coverage** rises from 55% to 69%: removed checks no longer count as unmeasurable, and lifted gates make homepage checks measurable again.
+- **S5:** 7 companies' `/.well-known/api-catalog` is a catch-all page (vaulted-app-six.vercel.app, windsurf.com, wandb.ai, pxxl.app, moonshot.ai, rewind-stores.com, prembly.com): warn → na on a bonus check, no score effect. No company lost a pass to S5.
+- **S6:** `webmcp` passes on the same 7 companies in both versions in this run. An earlier run showed 2 storefronts flipping, which turned out to be run-to-run variation: the WebMCP check fetches the homepage again with a 3 s timeout. The edge-injected bridge was verified on Commerce.com demo stores (see the methodology), not on a leaderboard company.
+- **S3:** glean.com and huggingface.co declare `io.modelcontextprotocol/skills` with a working `skills/list`. **S1:** 1 Content-Signal conflict (replicate.com). **S2:** `ard-catalog` passes on the same 9 companies; `ard-entries-valid` goes pass → warn only on glintbase.dev, whose pre-draft `ard.json` is fixed on the glintbase.dev branch `fix/ard-draft-00` (not merged).
 
 ## Biggest movers and why
 
@@ -43,78 +44,115 @@ Some of the change on any one site is measurement noise (latency, a request that
 
 | Company | 3.3.1 | 3.4.0 | Δ | Cause | Score-moving changes |
 |---|---:|---:|---:|---|---|
-| ai.meta.com | 27 F | 20 F | -7 | noise | robots-ai-policy-quality pass→warn (2 base); robots-oai-searchbot pass→warn (2 bonus) |
-| cognition.ai | 27 F | 34 D | +7 | mixed | image-alt-prose na→pass (1 base); developer-portal warn→pass (6 base); response-latency-p95 warn→pass (1 base) |
-| imbue.com | 16 F | 23 F | +7 | mixed | robots-ai-policy-quality warn→pass (2 base); robots-oai-searchbot warn→pass (2 bonus); image-alt-prose na→warn (1 base) |
-| vercel.com | 82 B | 77 B | -5 | mixed | image-alt-prose na→pass (1 base); developer-portal pass→warn (6 base); response-latency-p95 pass→warn (1 base); mcp-app-registry na→skip (4 bonus) |
-| bolt.new | 30 D | 34 D | +4 | mixed | image-alt-prose na→pass (1 base); developer-portal warn→pass (6 base) |
-| openai.com | 26 F | 23 F | -3 | mixed | anti-spa-404 pass→fail (2 base); image-alt-prose na→skip (1 base) |
-| apple.com | 29 D | 30 D | +1 | noise | response-latency-p95 warn→pass (1 base) |
-| arrivl.ai | 40 D | 41 D | +1 | mixed | image-alt-prose na→pass (1 base); response-latency-p95 warn→pass (1 base) |
-| aws.amazon.com | 38 D | 39 D | +1 | rubric | image-alt-prose na→pass (1 base) |
-| baseten.co | 74 B | 75 B | +1 | mixed | image-alt-prose na→pass (1 base); response-latency-p95 warn→pass (1 base); mcp-app-registry na→warn (4 bonus) |
-| cerebrium.ai | 81 B | 80 B | -1 | rubric | image-alt-prose na→warn (1 base); mcp-app-registry na→warn (4 bonus) |
-| chipencool-demo.vercel.app | 31 D | 30 D | -1 | mixed | anti-spa-404 pass→skip (2 base); image-alt-prose na→pass (1 base) |
+| openrouter.ai | 47 D | 84 B | +37 | mixed | gates: [anti-crawler-challenge-free] → [none]; content-no-js skip→pass (3 base); llms-txt-links-resolve na→pass (2 base); page-token-budget skip→pass (1 base) |
+| comfy.org | 47 D | 79 B | +32 | mixed | gates: [anti-crawler-challenge-free] → [none]; content-no-js skip→pass (3 base); page-token-budget skip→pass (1 base); code-fence-validity skip→pass (1 base) |
+| anywellshop.com | 47 D | 76 B | +29 | mixed | archetype devtool→ecommerce (layer weights); gates: [anti-crawler-challenge-free] → [none]; content-no-js skip→pass (3 base); page-token-budget skip→pass (1 base) |
+| coreweave.com | 47 D | 76 B | +29 | mixed | gates: [anti-crawler-challenge-free] → [none]; content-no-js skip→pass (3 base); page-token-budget skip→pass (1 base); code-fence-validity skip→pass (1 base) |
+| ohelenlashes.com | 47 D | 74 B | +27 | mixed | archetype devtool→ecommerce (layer weights); gates: [anti-crawler-challenge-free] → [none]; content-no-js skip→pass (3 base); page-token-budget skip→pass (1 base) |
+| replit.com | 47 D | 74 B | +27 | mixed | gates: [anti-crawler-challenge-free] → [none]; content-no-js skip→pass (3 base); page-token-budget skip→pass (1 base); code-fence-validity skip→pass (1 base) |
+| electricwheelchairshop.com | 47 D | 72 B | +25 | mixed | archetype devtool→ecommerce (layer weights); gates: [anti-crawler-challenge-free] → [none]; page-token-budget skip→pass (1 base); code-fence-validity skip→pass (1 base) |
+| sarvam.ai | 47 D | 70 B | +23 | mixed | gates: [anti-crawler-challenge-free] → [none]; content-no-js skip→pass (3 base); page-token-budget skip→pass (1 base); code-fence-validity skip→pass (1 base) |
+| dodopayments.com | 47 D | 64 C | +17 | mixed | gates: [anti-crawler-challenge-free] → [none]; content-no-js skip→pass (3 base); page-token-budget skip→pass (1 base); code-fence-validity skip→pass (1 base) |
+| emergent.sh | 47 D | 57 C | +10 | mixed | gates: [anti-crawler-challenge-free] → [none]; content-no-js skip→pass (3 base); page-token-budget skip→pass (1 base); code-fence-validity skip→pass (1 base) |
+| hippocraticai.com | 20 F | 30 D | +10 | mixed | gates: [anti-crawler-challenge-free] → [none]; page-token-budget skip→pass (1 base); code-fence-validity skip→pass (1 base); compression-gzip-br skip→pass (1 base) |
+| skild.ai | 8 F | 17 F | +9 | mixed | gates: [anti-crawler-challenge-free] → [none]; page-token-budget skip→pass (1 base); code-fence-validity skip→pass (1 base); cors-headers skip→pass (1 base) |
 
 ## Check-level changes across paired companies
 
 Status transitions seen on at least 2 companies (removed checks omitted):
 
 - 79 × `mcp-skills-extension`: (new) → na
-- 67 × `content-signal-consistency`: (new) → na
-- 52 × `image-alt-prose`: na → pass
+- 76 × `content-signal-consistency`: (new) → na
+- 64 × `image-alt-prose`: na → pass
 - 36 × `mcp-app-registry`: na → warn
 - 25 × `mcp-app-registry`: na → skip
 - 25 × `mcp-apps-ui-quality`: na → skip
 - 25 × `mcp-view-csp`: na → skip
 - 25 × `mcp-skills-extension`: (new) → skip
-- 22 × `image-alt-prose`: na → skip
 - 22 × `api-sandbox-environment`: na → warn
-- 21 × `content-signal-consistency`: (new) → skip
-- 17 × `content-signal-consistency`: (new) → pass
+- 20 × `content-signal-consistency`: (new) → pass
 - 14 × `api-bulk-batch-operations`: na → warn
+- 12 × `page-token-budget`: skip → pass
+- 12 × `crosspage-policy-consistency`: skip → pass
+- 12 × `code-fence-validity`: skip → pass
+- 12 × `compression-gzip-br`: skip → pass
+- 12 × `meta-description-quality`: skip → pass
+- 12 × `charset-utf8-declared`: skip → pass
+- 12 × `status-code-accuracy`: skip → pass
+- 12 × `anti-crawler-challenge-free`: fail → pass
 - 11 × `image-alt-prose`: na → warn
-- 11 × `response-latency-p95`: warn → pass
+- 11 × `content-type-charset`: skip → pass
+- 11 × `canonical-url-present`: skip → pass
+- 11 × `robots-edge-consistency`: warn → pass
+- 10 × `image-alt-prose`: na → skip
+- 10 × `cache-control-headers`: skip → pass
+- 10 × `text-density-ratio`: skip → warn
+- 10 × `cors-headers`: skip → warn
+- 10 × `json-ld-structured-data`: skip → pass
+- 9 × `content-signal-consistency`: (new) → skip
+- 9 × `etag-caching`: skip → warn
+- 9 × `response-latency-p95`: skip → pass
+- 9 × `content-no-js`: skip → pass
+- 9 × `llms-txt-graph-reachability`: skip → warn
+- 9 × `clean-semantic-html`: skip → pass
+- 9 × `heading-hierarchy`: skip → pass
+- 9 × `security-headers-csp`: skip → pass
 - 8 × `api-bulk-batch-operations`: na → pass
+- 8 × `markdown-alternate-link`: skip → na
+- 8 × `link-header-canonical`: skip → pass
+- 7 × `response-latency-p95`: pass → warn
+- 7 × `response-latency-p95`: warn → pass
 - 7 × `api-catalog-rfc9727`: warn → na
-- 4 × `response-latency-p95`: pass → warn
-- 4 × `llms-full-txt-present`: na → pass
-- 3 × `sitemap-xml-present`: warn → pass
-- 3 × `api-graphql-schema`: na → pass
+- 7 × `nojs-fact-integrity`: skip → pass
+- 5 × `nojs-fact-integrity`: skip → warn
+- 4 × `link-header-canonical`: skip → na
 - 3 × `markdown-alternate-link`: na → pass
+- 3 × `content-no-js`: skip → warn
+- 3 × `clean-semantic-html`: skip → warn
+- 3 × `heading-hierarchy`: skip → warn
+- 3 × `security-headers-csp`: skip → warn
+- 3 × `markdown-alternate-link`: skip → pass
+- 3 × `etag-caching`: skip → pass
+- 3 × `response-latency-p95`: skip → warn
+- 3 × `api-graphql-schema`: na → pass
+- 3 × `acp-support`: skip → na
+- 3 × `acp-delegate-payment`: skip → na
+- 3 × `ucp-support`: skip → pass
+- 3 × `ap2-support`: skip → na
+- 3 × `x402-support`: skip → na
+- 3 × `mpp-support`: skip → na
+- 2 × `llms-txt-links-resolve`: pass → warn
+- 2 × `compression-gzip-br`: pass → warn
+- 2 × `mcp-skills-extension`: (new) → pass
 - 2 × `llms-txt-exists`: na → pass
 - 2 × `llms-txt-formatting`: na → pass
 - 2 × `llms-txt-links-resolve`: na → pass
-- 2 × `auth-md-walkthrough-simulation`: na → pass
-- 2 × `oauth-rfc8414-metadata`: na → pass
-- 2 × `oauth-rfc9728-prm`: na → pass
-- 2 × `auth-bearer-token-support`: na → pass
-- 2 × `auth-scoped-permissions`: na → pass
-- 2 × `webmcp`: na → pass
-- 2 × `webmcp-model-context`: na → pass
-- 2 × `mcp-skills-extension`: (new) → pass
+- 2 × `llms-txt-graph-reachability`: na → pass
 - 2 × `markdown-table-syntax`: na → pass
-- 2 × `developer-portal`: warn → pass
+- 2 × `cors-headers`: skip → pass
+- 2 × `json-ld-structured-data`: skip → warn
+- 2 × `cache-control-headers`: skip → warn
+- 2 × `text-density-ratio`: skip → pass
 
 ## New and changed checks on `ars-3.4.0`
 
-- `content-signal-consistency`: na 67, skip 21, pass 17, warn 1
+- `content-signal-consistency`: na 76, pass 20, skip 9, warn 1
 - `mcp-skills-extension`: na 79, skip 25, pass 2
 - `ard-catalog`: warn 97, pass 9
 - `ard-entries-valid`: na 102, pass 3, warn 1
-- `markdown-alternate-link`: na 73, skip 22, pass 11
+- `markdown-alternate-link`: na 81, pass 14, skip 10, warn 1
 - `webmcp`: na 99, pass 7
 - `markdown-table-syntax`: na 104, pass 2
-- `image-alt-prose`: pass 52, skip 22, na 21, warn 11
+- `image-alt-prose`: pass 64, na 21, warn 11, skip 10
 - `mcp-app-registry`: na 45, warn 36, skip 25
 - `mcp-apps-ui-quality`: na 81, skip 25
 - `mcp-view-csp`: na 81, skip 25
 - `api-bulk-batch-operations`: na 84, warn 14, pass 8
 - `api-sandbox-environment`: na 84, warn 22
 - `api-graphql-schema`: na 103, pass 3
-- `mpp-support`: skip 106
-- `ucp-support`: skip 106
-- `ap2-support`: skip 106
+- `mpp-support`: skip 103, na 3
+- `ucp-support`: skip 103, pass 3
+- `ap2-support`: skip 103, na 3
 
 ## Files
 

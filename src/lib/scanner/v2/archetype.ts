@@ -30,6 +30,8 @@ export interface ArchetypeProfile {
   baseDenominator: number;
   totalDenominator: number;
   excludedLayers: Array<{ layer: string; reason: string }>;
+  /** No signal matched; the archetype is the devtool default. */
+  defaulted?: boolean;
 }
 
 export type CanonicalArchetype = 'api_devtool' | 'docs_kb' | 'ecommerce' | 'content_media';
@@ -272,6 +274,7 @@ export function classifyArchetype(input: ArchetypeInput): ArchetypeProfile {
     label: labels[topArchetype],
     description: descriptions[topArchetype],
     confidence: Math.min(1.0, Math.max(0.6, (highestScore + 20) / 100)),
+    defaulted: highestScore <= 0,
     reasons: scores[topArchetype].reasons,
     activeLayers,
     layerWeights: weights,

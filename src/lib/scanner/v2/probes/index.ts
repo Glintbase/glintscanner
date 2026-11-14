@@ -233,14 +233,13 @@ export async function runArs3ProbesDetailed(
 }> {
   const spec = options.spec || 'ars';
   const kind = options.kind || 'auto';
-
-  // 1. Determine site archetype & base denominator. Callers usually pass only the URL, so the
-  // archetype is refined from the homepage once the access probe has fetched it (ARS 3.4); before
-  // 3.4 every bare-domain scan fell through to the devtool default.
+  // 1. Determine site archetype & base denominator. Callers usually pass only the URL; when the URL
+  // gives no signal (the devtool default), the archetype is refined from the homepage once the access
+  // probe has fetched it (ARS 3.4). Before 3.4 every bare-domain scan stayed on the default.
   const archetypeInput: ArchetypeInput = { url, kindOverride: kind, ...options.archetypeInput };
   let archetype = classifyArchetype(archetypeInput);
   const refineFromHomepage =
-    normalizeArchetypeOverride(archetypeInput.kindOverride) === 'auto' && !archetypeInput.html && !archetypeInput.text;
+    normalizeArchetypeOverride(archetypeInput.kindOverride) === 'auto' && !archetypeInput.html && !archetypeInput.text && Boolean(archetype.defaulted);
 
   // Helpers for layer score calculation
   const computeLayerBase = (checks: CheckResult[], maxLayerWeight: number) => {
