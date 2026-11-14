@@ -45,7 +45,7 @@ Every scan still reports how many checks it actually measured (see *Evidence cov
 
 ## Scoring
 
-Unchanged from ARS 3.3.
+Formula and weights are unchanged from ARS 3.3. Two inputs to it changed in 3.4 (see *Archetype from the homepage* and *Anti-crawler gate on content pages* below).
 
 1. **Archetype.** The site is classified (`v2/archetype.ts`) and given layer weights:
 
@@ -67,6 +67,16 @@ Unchanged from ARS 3.3.
    | `content-no-js` | The homepage has under 300 characters of prose without JavaScript and relies on scripts to render (an app root, a noscript notice, or far more script than text) |
 
    These are the two failures that stopped retrieval outright in AgentReady.org's controlled experiment (19 configurations of one docs site). The cap value is a policy choice.
+
+### Archetype from the homepage
+
+Through ARS 3.3, the probe suite classified a site from its URL alone (`/docs`, `api.`, `/shop`, ...); the homepage was never passed to the classifier, so every bare-domain scan fell to the API / devtool default. In the 3.4 dry run that was 105 of 106 leaderboard companies, Shopify storefronts included, so the payments layer never applied.
+
+Since 3.4 the archetype is refined once the access probe has fetched the homepage, from its visible text (scripts and styles removed), title and meta description, plus one strong signal: a **storefront platform**, detected from store-specific assets or markup rather than brand mentions (Shopify `cdn.shopify.com/s/files/`, BigCommerce `cdn*.bigcommerce.com/s-<store>/` or `stencil-utils`, WooCommerce, Magento / Adobe Commerce, Salesforce Commerce Cloud, PrestaShop), or schema.org `Product` JSON-LD with `offers`. The keyword rules are those of 3.3 with one fix: "price + cart/order" no longer counts the word *order* ("in order to" made SaaS pricing pages look like stores) and now needs cart wording ("add to cart", "your cart", ...). An explicit archetype override still wins, and a homepage that was not observed (blocked, unreachable) leaves the URL-based archetype in place.
+
+### Anti-crawler gate on content pages
+
+`anti-crawler-challenge-free` looks for challenge markers in the homepage. In 3.3 it searched the whole response, including script bodies, so HTTP 200 Shopify storefronts failed the gate: Shopify's form script contains the string `'g-recaptcha-response'`. Since 3.4, when the homepage answered 2xx with real content (at least 300 characters of prose), only interstitial markers (`cf-challenge`, `cf-browser-verification`, `/cdn-cgi/challenge-platform`, the "Just a moment..." title, PerimeterX, Incapsula) in the markup outside `<script>` count; a captcha widget (`g-recaptcha`, `h-captcha`) on a form is not a challenge. On an error response or a near-empty page every marker counts, as before, and `cf-mitigated: challenge` and HTTP 403 still fail the gate.
 
 ### Grades and bands
 
@@ -218,6 +228,8 @@ Unchanged from `ars-3.3.1`: scored requests send `Mozilla/5.0 (compatible; Glint
 - **S4:** `markdown-alternate-link` also accepts a `Link` header.
 - **S6:** WebMCP checks follow same-site WebMCP scripts, so edge-injected WebMCP (Cloudflare, Commerce.com) is detected.
 - **S7:** 9 never-probed checks implemented, 15 removed; registry 137 → 124.
+- **Archetype from the homepage:** the archetype is refined from the observed homepage (visible text and a storefront-platform signal) instead of the URL alone; the price rule needs cart wording.
+- **Anti-crawler gate:** captcha strings inside scripts, or a captcha widget on a form, no longer fail the gate on a 2xx page with real content.
 - **Redirects:** a response still redirecting after the redirect limit is a failed fetch. In 3.3 the final 3xx was treated as a successful response.
 - Product and packages 3.6.0.
 
@@ -227,7 +239,7 @@ Because rules and measured inputs changed, **`ars-3.4.0` scores are not compared
 
 - **No outcome validation** (see top). This includes the gate cap, the layer weights, and the thresholds introduced here (90% alt coverage).
 - **Single-sample measurements:** latency and availability come from one request per URL.
-- **Keyword heuristics:** auth.md stage detection and WebMCP detection (now including the bridge script) match keywords and can be gamed.
+- **Keyword heuristics:** auth.md stage detection, WebMCP detection (now including the bridge script) and archetype classification match keywords and can be gamed. Storefront detection covers the listed platforms and Product JSON-LD; a custom-built store without either is classified by keywords only.
 - **Catch-all detection is one control request:** a site whose catch-all varies by path in ways the normalisation does not remove could still pass a well-known check; a site whose catch-all is byte-identical to a real document would be rejected (unlikely, not observed).
 - **ARD:** DNS-based discovery (SVCB, DNS-SD) is not probed; the drafts are individual submissions and may change, including the media type and relation names (the initial-contact draft lists them as open issues).
 - **Content Signals:** only the `*` group is compared; signals in named-agent groups are not. Only the homepage URL is compared, not deeper pages.
