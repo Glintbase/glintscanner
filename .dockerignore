@@ -1,0 +1,11 @@
+.git
+.next
+node_modules
+**/node_modules
+core/dist
+mcp/dist
+coverage
+.env*
+*.log
+.vercel
+deploy

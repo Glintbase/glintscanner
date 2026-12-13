@@ -1,0 +1,17 @@
+# Caddy in front of glintscanner on the AWS host. Gets and renews the HTTPS certificate for
+# scan.glintbase.dev automatically (DNS must point at the host, Cloudflare "DNS only").
+
+scan.glintbase.dev {
+	encode zstd gzip
+
+	reverse_proxy scanner:3000 {
+		# The app trusts only X-Real-IP (CLIENT_IP_HEADER), so set it from the real connection
+		# and drop forwarding headers a caller could forge.
+		header_up X-Real-IP {remote_host}
+		header_up -X-Vercel-Forwarded-For
+		header_up -Cf-Connecting-Ip
+
+		# Scans, simulations and races stream NDJSON/SSE for minutes: send bytes as they come.
+		flush_interval -1
+	}
+}
