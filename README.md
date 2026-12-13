@@ -6,7 +6,7 @@
 
 # Glintscanner
 
-**Agent Readiness Scanner & Flight Simulator** for developer products.
+**Agent Readiness Scanner & Live Agent Race** for developer products.
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![CI](https://github.com/Glintbase/glintscanner/actions/workflows/ci.yml/badge.svg)](https://github.com/Glintbase/glintscanner/actions/workflows/ci.yml)
@@ -15,10 +15,10 @@
 [![Glama](https://glama.ai/mcp/servers/Glintbase/glintscanner/badges/score.svg)](https://glama.ai/mcp/servers/Glintbase/glintscanner)
 [![Next.js](https://img.shields.io/badge/Next.js-14-black.svg)](https://nextjs.org)
 
-Analyze whether AI coding agents (Cursor, Claude Code, Copilot, …) can discover, parse, and complete integration journeys against your docs ecosystem — then get a versioned **Agent Readiness Score (ARS 3.0)** and test your APIs inside the **Autonomous Flight Simulator**.
+Analyze whether AI coding agents (Cursor, Claude Code, Copilot, …) can discover, parse, and complete integration journeys against your docs ecosystem — then get a versioned **Agent Readiness Score (ARS 3.0)** and watch real agents attempt a task on your site in the **Live Agent Race**.
 
 - **Hosted:** [scan.glintbase.dev](https://scan.glintbase.dev)  
-- **Flight Simulator Cockpit:** [scan.glintbase.dev/simulate](https://scan.glintbase.dev/simulate)
+- **Live Agent Race:** [scan.glintbase.dev/race](https://scan.glintbase.dev/race) · **Navigation probe:** [scan.glintbase.dev/simulate](https://scan.glintbase.dev/simulate)
 - **Resources:** [Developer Tools hub](https://scan.glintbase.dev/tools) · [MCP gateway](https://scan.glintbase.dev/mcp) · in-repo [`skills/`](./skills) agent skill  
 - **Methodology:** [docs/methodology/ars-3.3.md](./docs/methodology/ars-3.3.md)  
 - **Roadmap / specs:** [docs/](./docs/)
@@ -30,7 +30,8 @@ Analyze whether AI coding agents (Cursor, Claude Code, Copilot, …) can discove
 - **ARS 3.x probe engine** — 137 registered checks across 4 layers (discovery, access, usability, payments) with Dynamic Denominator scoring. Checks that cannot be verified are reported as `skip`/`na` and excluded, never passed by assumption
 - **Live MCP probing** — handshake (2026-07-28 + legacy wire forms), `tools/list`, schema and annotation inspection, error-channel canary, and a read-only call only on tools annotated `readOnlyHint: true`
 - **OpenAPI inspection** — operationIds, request/error schemas, pagination, rate-limit headers, problem+json and more, read from the spec itself
-- **Flight Simulator** — separate agent journey simulations with visual DAGs and state replay (`#data=`) at `/simulate`; not part of the ARS score
+- **Live Agent Race** — at `/race`, Claude Code, OpenCode and Codex (via a gateway) run as shipped on Claude Haiku 5.5, each in its own sandbox, on your site and task. Every request is recorded; each answer is checked by matching a supporting quote against pages the agent fetched. Not part of the ARS score
+- **Navigation probe** — at `/simulate`, a lightweight planner follows your links and checks the standard agent files (real requests, tokens estimated from bytes); MCP replay links (`#data=`) open here. Not a full agent run, not part of the score
 - **Authoritative MCP Endpoint** — `/api/mcp` supporting JSON-RPC 2.0 and Server-Sent Events (SSE)
 - **CLI & Web** — Real-time telemetry, visual terminal graphs, shareable reports, and automated CI quality gates
 
@@ -43,7 +44,7 @@ All three surfaces score with the **same engine**: the ARS 3.x probes in [`src/l
 | **Best for** | One-click hosted scan, sharing, leaderboard | Local runs + CI gates | Driving from inside a coding agent |
 | **Setup** | None (hosted) | `npm i -g`, optional `init` wizard | Zero-config — no `.env`, no keys |
 | **Scoring** | ARS 3.x probes (`runScan`) | ARS 3.x probes (`runArs3Probes` from `@glintbase/scanner-core`) | ARS 3.x probes (`score_readiness` calls `runScan`) |
-| **Extra tools** | Flight Simulator (`/simulate`) | `audit` (URL or local codebase), `check`, `ci`, `mcp lint`, `fix`, `simulate` | Diagnostic crawl / graph / journey tools (not part of the score) |
+| **Extra tools** | Live Agent Race (`/race`), navigation probe (`/simulate`) | `audit` (URL or local codebase), `check`, `ci`, `mcp lint`, `fix`, `simulate` | Diagnostic crawl / graph / journey tools (not part of the score) |
 | **Output** | Interactive UI, saved report, badge | Terminal + JSON/Markdown, exit codes | Structured JSON per tool |
 | **Persistence** | Supabase (history, leaderboard) | Local files | In-memory session (+ file cache) |
 
