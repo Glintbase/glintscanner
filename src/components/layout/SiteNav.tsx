@@ -22,6 +22,12 @@ export function SiteNav() {
         </a>
         <div className="flex items-center gap-3 sm:gap-6 shrink-0">
           <Link
+            href="/race"
+            className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-[#FF3300] hover:text-white transition-colors"
+          >
+            Agent Race
+          </Link>
+          <Link
             href="/tools"
             className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-white/40 hover:text-white transition-colors"
           >
