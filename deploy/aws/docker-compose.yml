@@ -1,0 +1,45 @@
+# scan.glintbase.dev on the AWS host (EC2, see the private infra template).
+# On the host:   cd /srv/glintbase/glintscanner/deploy/aws && docker compose up -d --build
+#
+# Secrets live only on the host in /srv/glintbase/scanner.env (chmod 600), never in this repo.
+# The private Sim Service joins this network later as `sim-service` (not exposed publicly).
+
+name: glintbase
+
+services:
+  scanner:
+    build:
+      context: ../..
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+    image: glintbase/scanner:latest
+    env_file: /srv/glintbase/scanner.env
+    environment:
+      # Caddy overwrites X-Real-IP with the connecting address; trust only that header.
+      CLIENT_IP_HEADER: x-real-ip
+    restart: unless-stopped
+    expose:
+      - "3000"
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - scanner
+
+volumes:
+  caddy_data:
+  caddy_config:
