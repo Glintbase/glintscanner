@@ -420,11 +420,11 @@ export default function Home() {
                     ARS 3.0 Platform Auto-Detection & Dynamic Denominator
                   </span>
                   <Link
-                    href="/simulate"
+                    href="/race"
                     className="inline-flex items-center gap-1.5 text-[#FF3300] hover:text-white font-bold uppercase tracking-wider transition-colors self-start sm:self-auto"
                   >
                     <Zap size={11} />
-                    <span>Launch Flight Simulator Cockpit →</span>
+                    <span>Watch real AI agents race on your site →</span>
                   </Link>
                 </div>
               </form>
@@ -514,7 +514,7 @@ export default function Home() {
                     Sub-5s Machine Readiness Standard
                   </h2>
                   <p className="text-sm text-white/40 leading-relaxed font-sans">
-                    Deterministic parallel probe suite, dynamic archetype denominator scaling, and autonomous flight simulation.
+                    Deterministic parallel probe suite, dynamic archetype denominator scaling, and live races of real AI agents on your own site.
                   </p>
                 </div>
 
@@ -561,13 +561,39 @@ export default function Home() {
                   <div className="flex-1 w-full bg-white/[0.01] border border-white/5 hover:border-[#FF3300]/30 p-6 rounded-2xl space-y-3 transition-all duration-300 group min-h-[190px] flex flex-col justify-between">
                     <div>
                       <div className="text-2xl font-black font-mono text-[#FF3300]/50 group-hover:text-[#FF3300] transition-colors">03</div>
-                      <h3 className="text-sm font-bold text-white uppercase tracking-wider font-mono mt-2">Autonomous Flight Simulator</h3>
+                      <h3 className="text-sm font-bold text-white uppercase tracking-wider font-mono mt-2">Live Agent Race</h3>
                     </div>
                     <p className="text-xs text-white/45 leading-relaxed font-sans mt-2">
-                      Zero-cost deterministic trajectory replay across Claude Code, Cursor, and Perplexity with BPE token tax counters and counterfactual What-If fix proofs.
+                      Claude Code, OpenCode and Codex take the same task on your site, each in its own sandbox. Every request is recorded, and each answer is checked against the pages the agent actually read.
                     </p>
                   </div>
 
+                </div>
+
+                {/* Test with agents: the live race and the quick navigation probe */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Link
+                    href="/race"
+                    className="group rounded-2xl border border-[#FF3300]/30 bg-gradient-to-br from-[#FF3300]/[0.08] to-transparent p-6 hover:border-[#FF3300]/60 transition-colors text-left space-y-2"
+                  >
+                    <div className="text-[10px] font-mono uppercase tracking-widest text-[#FF3300]">New · Live agent race</div>
+                    <h3 className="text-lg font-bold text-white">Watch real AI agents use your site</h3>
+                    <p className="text-xs text-white/55 leading-relaxed">
+                      Claude Code, OpenCode and Codex (via a gateway) run as shipped on Claude Haiku 5.5, live and side by side. See every request, dead end and cost, and whether each answer is backed by a page the agent read.
+                    </p>
+                    <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-[#FF3300] group-hover:text-white">Start a race →</span>
+                  </Link>
+                  <Link
+                    href="/simulate"
+                    className="group rounded-2xl border border-white/10 bg-white/[0.01] p-6 hover:border-white/25 transition-colors text-left space-y-2"
+                  >
+                    <div className="text-[10px] font-mono uppercase tracking-widest text-white/40">Instant · Navigation probe</div>
+                    <h3 className="text-lg font-bold text-white">Check how navigable your docs are</h3>
+                    <p className="text-xs text-white/55 leading-relaxed">
+                      A lightweight planner follows your links the way an agent would and checks llms.txt, openapi.json, robots.txt and auth.md. Real requests, results in seconds. Not a full agent run.
+                    </p>
+                    <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-white/70 group-hover:text-white">Run the probe →</span>
+                  </Link>
                 </div>
 
                 {/* Dashboard Snapshots Display */}

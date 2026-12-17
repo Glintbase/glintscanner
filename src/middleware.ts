@@ -47,6 +47,18 @@ const RULES: LimitRule[] = [
     retryAfter: '3600',
   },
   {
+    // Starting agent races (the Sim Service also limits per email, IP, site and daily spend).
+    // Only the exact path: watching a race (/api/race/<id>/events) must never be rate-limited.
+    prefix: 'glintrace',
+    matches: (p) => p === '/api/race',
+    limit: 10,
+    window: '1 h',
+    memoryLimit: 10,
+    memoryWindowMs: MEMORY_WINDOW_MS,
+    message: 'Too many race requests. Please try again later.',
+    retryAfter: '3600',
+  },
+  {
     // Hosted MCP: JSON-RPC traffic, some tools run scans and simulations.
     prefix: 'glintmcp',
     matches: (p) => p === '/api/mcp' || p.startsWith('/api/mcp/'),
@@ -201,6 +213,7 @@ export const config = {
     '/api/scan/:path*',
     '/api/simulate',
     '/api/simulate/:path*',
+    '/api/race',
     '/api/mcp',
     '/api/mcp/:path*',
     '/api/leads',
