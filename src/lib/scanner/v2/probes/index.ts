@@ -12,7 +12,7 @@ import { probeAccess, AccessProbeResult } from './access';
 import { probeUsability, UsabilityProbeResult } from './usability';
 import { probePayments, PaymentsProbeResult } from './payments';
 import { getArsGrade } from '../../shared/scoreBand';
-import { getAllChecks, getCheckById, getChecksForLayer } from './registry';
+import { getAllChecks, getCheckById, getChecksForLayer, getRestoredChecks } from './registry';
 import { ARS_SCORE_VERSION } from '../../version';
 import { measurementFor } from './measurement';
 import { compareSignals, parseSignalValues, robotsSignalsForAnyAgent } from '../contentSignal';
@@ -352,6 +352,20 @@ export async function runArs3ProbesDetailed(
   const signalCheck = contentSignalConsistency(discovery, access);
   signalCheck.measurement = measurementFor(signalCheck.checkId);
   access.checks.push(signalCheck);
+
+  // Checks removed in ARS 3.4 that release decision 4 keeps: reported as never measured, as in 3.3.
+  const layerChecks = { discovery: discovery.checks, access: access.checks, usability: usability.checks, payments: payments.checks };
+  for (const def of getRestoredChecks()) {
+    layerChecks[def.layer].push({
+      checkId: def.id,
+      status: 'na',
+      earnedPoints: 0,
+      maxPoints: def.points,
+      isBonus: def.isBonus,
+      measurement: measurementFor(def.id),
+      message: 'Not probed: the scanner cannot measure this check (excluded from the score)',
+    });
+  }
 
   // 3. Aggregate all checks
   const allResults: CheckResult[] = [

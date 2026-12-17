@@ -6,6 +6,8 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { validateScanUrl } from './urlPolicy';
+import { SCORING_POLICY } from '../scoringPolicy';
+import { requestSignatureHeaders } from './webBotAuth';
 
 export type FetchStatus =
   | 'ok'
@@ -54,7 +56,8 @@ export interface FetchResourceResult {
  * "compatible" crawler form) and links to the bot page; `browser` is a desktop Chrome string.
  */
 export const SCANNER_USER_AGENTS = {
-  agent: 'Mozilla/5.0 (compatible; GlintbaseScanner/3.5; +https://glintbase.dev/research/bot)',
+  // Version token: SCORING_POLICY.scannerUaVersion (release decision 3).
+  agent: `Mozilla/5.0 (compatible; GlintbaseScanner/${SCORING_POLICY.scannerUaVersion}; +https://glintbase.dev/research/bot)`,
   browser: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
 } as const;
 export type ScannerIdentity = keyof typeof SCANNER_USER_AGENTS;
@@ -221,6 +224,9 @@ export async function fetchResource(
           'User-Agent': currentScannerUserAgent(),
           Accept: '*/*',
           ...options.headers,
+          // S8: Web Bot Auth signature for this hop's host, only for the declared agent identity and
+          // only when SCORING_POLICY.signRequests is on and a key is configured.
+          ...(currentScannerUserAgent() === SCANNER_USER_AGENTS.agent ? requestSignatureHeaders(currentUrl) : {}),
         },
         body: method === 'POST' ? options.body : undefined,
       });

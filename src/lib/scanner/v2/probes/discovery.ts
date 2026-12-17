@@ -13,6 +13,7 @@ import { findPoppyDocument } from '../poppy';
 import { ARD_MEDIA_TYPE, ardFromContent, findArdManifest, type ArdFinding } from '../ard';
 import { fetchWellKnown } from '../wellKnown';
 import { parseContentSignal, type ContentSignalGroup } from '../contentSignal';
+import { SCORING_POLICY } from '../../scoringPolicy';
 
 export interface DiscoveryProbeResult {
   score: number;
@@ -259,9 +260,16 @@ export async function probeDiscovery(
   // 2. ARD & Agent Catalogs (.well-known/ard.json, ai-catalog.json)
   // ========================================================
   // ARD manifest per the IETF drafts (see v2/ard.ts): well-known (one redirect), then Link rel="ard".
-  const ard: ArdFinding | undefined = localContext?.ardContent
+  const foundManifest: ArdFinding | undefined = localContext?.ardContent
     ? ardFromContent(localContext.ardContent)
     : localContext?.isLocalCodebase ? undefined : await findArdManifest(origin).catch(() => undefined);
+  // Release decision 2 (SCORING_POLICY.ardRequireMediaType): a manifest served with another media type
+  // either counts with a warning (default) or not at all.
+  const wrongMediaType = Boolean(foundManifest?.valid && foundManifest.mediaType && foundManifest.mediaType !== ARD_MEDIA_TYPE);
+  const ard: ArdFinding | undefined =
+    wrongMediaType && SCORING_POLICY.ardRequireMediaType
+      ? { ...foundManifest!, valid: false, problems: [`served as ${foundManifest!.mediaType}, not ${ARD_MEDIA_TYPE}`] }
+      : foundManifest;
   const aiCatRes = localContext?.isLocalCodebase ? { ok: false, body: '', status: 404 } : await resilientFetch(`${origin}/.well-known/ai-catalog.json`, 3500);
   const fallbackCatRes = localContext?.isLocalCodebase ? { ok: false, body: '', status: 404 } : await resilientFetch(`${origin}/ai-catalog.json`, 3500);
 
@@ -289,7 +297,7 @@ export async function probeDiscovery(
   // Check: ard-catalog (1 pt, required): a draft-00 ARD manifest, or (fallback) an AI Catalog.
   const hasValidArd = Boolean(ard?.valid) || foundAiCatalog;
   const ardVia = ard?.via === 'link-header' ? ' (via Link: rel="ard")' : ard?.via === 'html-link' ? ' (via <link rel="ard">)' : '';
-  const ardMediaNote = ard?.valid && ard.mediaType && ard.mediaType !== ARD_MEDIA_TYPE ? `; served as ${ard.mediaType}, the draft registers ${ARD_MEDIA_TYPE}` : '';
+  const ardMediaNote = ard?.valid && wrongMediaType ? `; warning: served as ${ard.mediaType}, the draft registers ${ARD_MEDIA_TYPE}` : '';
   results.push({
     checkId: 'ard-catalog',
     status: hasValidArd ? 'pass' : 'warn',
@@ -303,7 +311,7 @@ export async function probeDiscovery(
       : ard
       ? `ARD manifest at ${ard.url} is not a valid draft-00 manifest: ${ard.problems.slice(0, 3).join('; ')}`
       : 'No ARD manifest (/.well-known/ard.json or Link: rel="ard") and no AI Catalog',
-    evidence: { registryUrl, ardUrl: ard?.url, ardVia: ard?.via, ardMediaType: ard?.mediaType, ardProblems: ard?.problems },
+    evidence: { registryUrl, ardUrl: ard?.url, ardVia: ard?.via, ardMediaType: ard?.mediaType, ardMediaTypeWarning: wrongMediaType, ardProblems: ard?.problems },
     remediation: !hasValidArd ? {
       title: 'Publish an Agent Resource Discovery manifest (ard.json)',
       file: 'public/.well-known/ard.json',

@@ -5,6 +5,8 @@
  */
 
 import { CheckDefinition, LayerId } from './types';
+import { REMOVED_IN_ARS_3_4 } from './removedChecks';
+import { SCORING_POLICY } from '../../scoringPolicy';
 
 export const ALL_CHECKS: CheckDefinition[] = [
   // ==========================================
@@ -1415,20 +1417,32 @@ export const ALL_CHECKS: CheckDefinition[] = [
 ];
 
 // Helper Query Methods
+/**
+ * Registered checks: ALL_CHECKS plus any check removed in ARS 3.4 that release decision 4 restores
+ * (SCORING_POLICY.restoreRemovedChecks). Computed on each call; ALL_CHECKS stays a plain literal
+ * because the website catalog generator (gen-ars-checks.js) evaluates it on its own.
+ */
 export function getAllChecks(): CheckDefinition[] {
-  return ALL_CHECKS;
+  const restore = new Set(SCORING_POLICY.restoreRemovedChecks);
+  return restore.size ? [...ALL_CHECKS, ...REMOVED_IN_ARS_3_4.filter(c => restore.has(c.id))] : ALL_CHECKS;
+}
+
+/** Restored checks, which no probe emits; the suite reports them as never measured. */
+export function getRestoredChecks(): CheckDefinition[] {
+  const restore = new Set(SCORING_POLICY.restoreRemovedChecks);
+  return REMOVED_IN_ARS_3_4.filter(c => restore.has(c.id));
 }
 
 export function getCheckById(id: string): CheckDefinition | undefined {
-  return ALL_CHECKS.find(c => c.id === id);
+  return getAllChecks().find(c => c.id === id);
 }
 
 export function getChecksForLayer(layer: LayerId): CheckDefinition[] {
-  return ALL_CHECKS.filter(c => c.layer === layer);
+  return getAllChecks().filter(c => c.layer === layer);
 }
 
 export function getBonusChecks(): CheckDefinition[] {
-  return ALL_CHECKS.filter(c => c.isBonus);
+  return getAllChecks().filter(c => c.isBonus);
 }
 
 export function getChecksForSpec(spec: 'ars' | 'strict' | 'core'): CheckDefinition[] {

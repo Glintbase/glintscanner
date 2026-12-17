@@ -15,6 +15,7 @@
  */
 
 import { fetchResource, type FetchResourceResult } from './fetchResource';
+import { SCORING_POLICY, type McpToolCallPolicy } from '../scoringPolicy';
 
 export const MODERN_PROTOCOL_VERSION = '2026-07-28';
 const LEGACY_PROTOCOL_VERSION = '2025-11-25';
@@ -103,6 +104,8 @@ export interface McpLiveProbeResult {
   uiResource?: { uri: string; read: boolean; mimeType?: string; hasContent: boolean; csp?: Record<string, any> };
   steps: McpProbeStepResult[];
   reliabilityScore: number; // 0 - 100
+  /** False under the protocol-only policy: no tools/call was sent (safe call and error canary skipped). */
+  toolCallsAllowed: boolean;
 }
 
 /** JSON objects carried in SSE `data:` fields, one per event. */
@@ -183,7 +186,11 @@ function isAuthChallenge(res: FetchResourceResult): boolean {
 /**
  * Executes the dual-era MCP live diagnostic probe against an endpoint.
  */
-export async function probeMcpServer(endpointUrl: string): Promise<McpLiveProbeResult> {
+export async function probeMcpServer(
+  endpointUrl: string,
+  options: { toolCalls?: McpToolCallPolicy } = {}
+): Promise<McpLiveProbeResult> {
+  const toolCallsAllowed = (options.toolCalls ?? SCORING_POLICY.mcpToolCalls) === 'readonly-tools';
   const steps: McpProbeStepResult[] = [];
   let wireForm2026Supported = false;
   let legacyWireSupported = false;
@@ -405,7 +412,8 @@ export async function probeMcpServer(endpointUrl: string): Promise<McpLiveProbeR
 
   // Pick a tool with 0 declared required arguments that the server itself annotates as
   // read-only. Never call unannotated tools on third-party servers: they may mutate state.
-  const zeroArgTool = tools.find((t) => t.declaredRequiredCount === 0 && t.annotatedReadOnly);
+  // Under the protocol-only policy (SCORING_POLICY.mcpToolCalls) no tool is ever called.
+  const zeroArgTool = toolCallsAllowed ? tools.find((t) => t.declaredRequiredCount === 0 && t.annotatedReadOnly) : undefined;
 
   if (zeroArgTool) {
     const shape = requestShape('tools/call', zeroArgTool.name);
@@ -448,7 +456,9 @@ export async function probeMcpServer(endpointUrl: string): Promise<McpLiveProbeR
       step: 'safe_call',
       passed: false,
       latencyMs: Date.now() - t2,
-      message: tools.length === 0 ? 'Skipped: No tools discovered' : 'Skipped: No zero-argument tool annotated readOnlyHint: true',
+      message: !toolCallsAllowed
+        ? 'Skipped: protocol-only policy (no tools/call)'
+        : tools.length === 0 ? 'Skipped: No tools discovered' : 'Skipped: No zero-argument tool annotated readOnlyHint: true',
     });
   }
 
@@ -458,7 +468,7 @@ export async function probeMcpServer(endpointUrl: string): Promise<McpLiveProbeR
   const t3 = Date.now();
   let errStatus: number | undefined;
 
-  if (handshakePassed) {
+  if (handshakePassed && toolCallsAllowed) {
     const shape = requestShape('tools/call', CANARY_TOOL);
     const errRes = await post(
       { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: CANARY_TOOL, arguments: {}, ...shape.meta } },
@@ -482,9 +492,11 @@ export async function probeMcpServer(endpointUrl: string): Promise<McpLiveProbeR
     httpStatus: errStatus,
     message: inChannelErrorsVerified
       ? 'Errors signalled properly in-channel via JSON-RPC error envelope or isError: true'
-      : handshakePassed
-      ? 'Failed: Error was masqueraded as HTTP 200 plain string, HTML, or unparseable envelope'
-      : 'Skipped: no handshake',
+      : !handshakePassed
+      ? 'Skipped: no handshake'
+      : !toolCallsAllowed
+      ? 'Skipped: protocol-only policy (no tools/call)'
+      : 'Failed: Error was masqueraded as HTTP 200 plain string, HTML, or unparseable envelope',
   });
 
   // =========================================================================
@@ -525,5 +537,6 @@ export async function probeMcpServer(endpointUrl: string): Promise<McpLiveProbeR
     tools,
     steps,
     reliabilityScore: Math.min(100, score),
+    toolCallsAllowed,
   };
 }
