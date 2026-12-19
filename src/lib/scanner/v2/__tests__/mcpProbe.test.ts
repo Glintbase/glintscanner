@@ -7,6 +7,9 @@ type Req = { body: any; headers: Record<string, string> };
 type Handler = (req: Req) => Partial<FetchResourceResult> | undefined;
 
 const CANARY = '__glintbase_canary_invalid_tool_probe__';
+// These fixtures exercise the read-only tool-call path (ARS 3.2-3.3). ARS 3.4 defaults to protocol-only
+// (SCORING_POLICY.mcpToolCalls); that default is tested in releaseSwitches.test.ts.
+const READONLY_TOOLS = { toolCalls: 'readonly-tools' as const };
 
 /** Mocks fetchResource with a fixture MCP server; records every JSON-RPC request. */
 function fixtureServer(handler: Handler) {
@@ -52,7 +55,7 @@ describe('dual-era MCP live prober', () => {
       return toolMethods(req);
     });
 
-    const result = await probeMcpServer('https://mcp.example.com/mcp');
+    const result = await probeMcpServer('https://mcp.example.com/mcp', READONLY_TOOLS);
 
     expect(result.era).toBe('modern');
     expect(result.handshakeAccepted).toBe(true);
@@ -83,7 +86,7 @@ describe('dual-era MCP live prober', () => {
       return toolMethods(req);
     });
 
-    const result = await probeMcpServer('https://mcp.example.com/mcp');
+    const result = await probeMcpServer('https://mcp.example.com/mcp', READONLY_TOOLS);
 
     expect(result.era).toBe('modern');
     expect(result.dualWireCompatible).toBe(true);
@@ -106,7 +109,7 @@ describe('dual-era MCP live prober', () => {
       return toolMethods(req);
     });
 
-    const result = await probeMcpServer('https://legacy.example.com/mcp');
+    const result = await probeMcpServer('https://legacy.example.com/mcp', READONLY_TOOLS);
 
     expect(result.era).toBe('legacy');
     expect(result.wireForm2026Supported).toBe(false);
@@ -133,7 +136,7 @@ describe('dual-era MCP live prober', () => {
       return toolMethods(req);
     });
 
-    const result = await probeMcpServer('https://old.example.com/mcp');
+    const result = await probeMcpServer('https://old.example.com/mcp', READONLY_TOOLS);
 
     expect(result.handshakeAccepted).toBe(true);
     expect(result.protocolVersion).toBe('2024-11-05');
@@ -149,7 +152,7 @@ describe('dual-era MCP live prober', () => {
       return toolMethods(req);
     });
 
-    const result = await probeMcpServer('https://claims.example.com/mcp');
+    const result = await probeMcpServer('https://claims.example.com/mcp', READONLY_TOOLS);
 
     expect(result.era).toBe('legacy');
     expect(result.wireForm2026Supported).toBe(false);
@@ -159,7 +162,7 @@ describe('dual-era MCP live prober', () => {
     const challenge = 'Bearer resource_metadata="https://auth.example.com/.well-known/oauth-protected-resource"';
     const requests = fixtureServer(() => ({ httpStatus: 401, body: '', headers: { 'www-authenticate': challenge } }));
 
-    const result = await probeMcpServer('https://gated.example.com/mcp');
+    const result = await probeMcpServer('https://gated.example.com/mcp', READONLY_TOOLS);
 
     expect(result.live).toBe(true);
     expect(result.authGated).toBe(true);
@@ -184,7 +187,7 @@ describe('dual-era MCP live prober', () => {
       return undefined;
     });
 
-    const result = await probeMcpServer('https://sse.example.com/mcp');
+    const result = await probeMcpServer('https://sse.example.com/mcp', READONLY_TOOLS);
 
     expect(result.era).toBe('modern');
     expect(result.toolCount).toBe(2);
@@ -210,7 +213,7 @@ describe('dual-era MCP live prober', () => {
       return undefined;
     });
 
-    const result = await probeMcpServer('https://bad.example.com/mcp');
+    const result = await probeMcpServer('https://bad.example.com/mcp', READONLY_TOOLS);
 
     expect(result.dishonestSchemaDetected).toBe(true);
     expect(result.safeCallTool).toBe('dishonest_tool');
@@ -236,7 +239,7 @@ describe('dual-era MCP live prober', () => {
       return undefined;
     });
 
-    const result = await probeMcpServer('https://mcp.example.com/mcp');
+    const result = await probeMcpServer('https://mcp.example.com/mcp', READONLY_TOOLS);
 
     const calledTools = requests.filter((r) => r.body.method === 'tools/call').map((r) => r.body.params.name);
     expect(result.safeCallTool).toBeUndefined();
@@ -262,7 +265,7 @@ describe('dual-era MCP live prober', () => {
       return rpc(id, { error: { code: -32602, message: 'Unknown tool' } });
     });
 
-    const result = await probeMcpServer('https://mcp.example.com/mcp');
+    const result = await probeMcpServer('https://mcp.example.com/mcp', READONLY_TOOLS);
 
     expect(result.toolDefinitionChars).toBeGreaterThan(100);
     expect(result.tools.map((t) => t.schemaDialect)).toEqual([
@@ -275,7 +278,7 @@ describe('dual-era MCP live prober', () => {
   it('reports no handshake for an endpoint that does not speak MCP', async () => {
     const requests = fixtureServer(() => ({ httpStatus: 200, body: '<html><body>Hello</body></html>' }));
 
-    const result = await probeMcpServer('https://www.example.com/mcp');
+    const result = await probeMcpServer('https://www.example.com/mcp', READONLY_TOOLS);
 
     expect(result.live).toBe(false);
     expect(result.handshakeAccepted).toBe(false);

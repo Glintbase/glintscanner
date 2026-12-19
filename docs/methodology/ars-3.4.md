@@ -139,7 +139,7 @@ robots.txt AI-crawler policy, ARD / AI catalog files, Wikidata official-website 
 - *draft-jimenez-dawn-ard-initial-contact-00* (how a client finds the manifest): `GET https://<domain>/.well-known/ard.json`, following **at most one redirect** (a redirect to a further redirect means "no manifest", §4.3.1); if that yields nothing, `HEAD https://<domain>/` and read the `ard` link relation from the `Link` header **whatever the status code** (§4.3.2), again after at most one redirect; a publisher that cannot set headers may use `<link rel="ard">` in the root page, which the scanner reads from a GET of the root as the last step. DNS discovery (SVCB at `_index._agents.<domain>`, DNS-SD) is not probed.
 - *draft-bu-dawn-ard-discovery-00* (the manifest): media type `application/ard+json` (§8.1.1); a top-level `entries` array (§3.6); each entry has `identifier`, `displayName` and `type`, and exactly one of `url` or `data` (§3.2.1).
 
-`ard-catalog` passes on a manifest with an `entries` array whose entries are all well formed. The media type is reported in the message and evidence as a warning but not required, because static hosts commonly serve `.json` as `application/json` (release decision 2; `SCORING_POLICY.ardRequireMediaType` can require it instead). **Evidence:** Glintbase's E3 census of front-door discovery files (forthcoming) measured how ARD files are actually served; it will be linked here when published. A pre-draft file (ARD v0.91: `urn:air` ids, an `endpoints` object, no `entries`) no longer counts. **Fallback kept:** an AI Catalog at `/.well-known/ai-catalog.json` or `/ai-catalog.json` still passes `ard-catalog`, as in 3.3. `ard-entries-valid` (2, bonus) passes when the manifest is valid and has at least one entry, and is `warn` when a manifest exists but is not valid.
+`ard-catalog` passes on a manifest with an `entries` array whose entries are all well formed. The media type is reported in the message and evidence as a warning but not required, because static hosts commonly serve `.json` as `application/json` (release decision 2). **Evidence:** Glintbase's E3 census of front-door discovery files (forthcoming) measured how ARD files are actually served; it will be linked here when published. A pre-draft file (ARD v0.91: `urn:air` ids, an `endpoints` object, no `entries`) no longer counts. **Fallback kept:** an AI Catalog at `/.well-known/ai-catalog.json` or `/ai-catalog.json` still passes `ard-catalog`, as in 3.3. `ard-entries-valid` (2, bonus) passes when the manifest is valid and has at least one entry, and is `warn` when a manifest exists but is not valid.
 
 **Removed in 3.4:** `brand-search-accuracy`, `agentic-search-specific`, `agentic-search-usecase`, `chatgpt-app-listed` (see the audit).
 
@@ -176,7 +176,7 @@ MCP discovery, the dual-era live probe, tool-schema checks, Server Cards, auth.m
 
 **Removed in 3.4:** `mcp-sampling-support`, `mcp-roots-support`, `mcp-ssrf-guard`, `api-sdk-documentation`, `api-grpc-reflection`, `api-error-actionability`.
 
-Safety is unchanged: the prober calls a real tool only if the server annotates it `readOnlyHint: true` and it takes no required arguments. The new requests are read-only protocol calls (`skills/list`, one `resources/read`) and a GraphQL introspection query.
+**Read-only MCP probing (decision 1).** Since 3.4 the scanner sends only protocol requests to an MCP server it does not own: `server/discover` or `initialize`, `tools/list`, `skills/list` when the Skills extension is declared, and one `resources/read` of a declared MCP Apps UI resource. It **never sends `tools/call`**, the rule Glintbase's MCP reliability studies follow. Through 3.3 it also called one zero-argument tool annotated `readOnlyHint: true` and an unknown-tool canary; without them, `mcp-error-reporting` (2, base) and `mcp-honest-schemas` (2, bonus) are `skip` (not observed) on every scan, so they no longer count for or against a site. The other new requests are a GraphQL introspection query (read-only).
 
 ### Payments
 
@@ -216,25 +216,25 @@ ARS 3.3 registered 24 checks that its probes could never pass (the website's cat
 | 23 | Usability | `api-error-actionability` | 2 bonus | **Removed** | No objective test beyond `api-error-schemas`, `api-rfc7807-problem-details` and `mcp-error-reporting`. |
 | 24 | Payments | `mpp-support` | 2 bonus | **Implemented** | MPP discovery (`x-payment-info`) and the `Payment` 402 challenge are now specified. |
 
-Result: 9 implemented, 15 removed. Removed base points: Discovery 12 (of 21), Access 5 (of 51), Usability 1 (of 41). Points of kept checks are unchanged. A removed check can come back in a later version with a real probe. Until release, any of the 15 can be kept as a reported, never-measured check (as 3.3 carried them) by listing it in `SCORING_POLICY.restoreRemovedChecks`; the definitions are in `probes/removedChecks.ts`.
+Result: 9 implemented, 15 removed. Removed base points: Discovery 12 (of 21), Access 5 (of 51), Usability 1 (of 41). Points of kept checks are unchanged. A removed check can come back in a later version with a real probe. The 3.3 definitions of the 15 are kept in `probes/removedChecks.ts`.
 
-## Release switches
+## Release decisions
 
-Four decisions and S8 are open at the time of writing. Each is a constant in `src/lib/scanner/scoringPolicy.ts`, not an environment variable, so a score version always means one rule set. The values below are the defaults on the branch; this section will state the final values at release.
+Four decisions and S8 were settled on 2026-12-17. Each is a constant in `src/lib/scanner/scoringPolicy.ts`, not an environment variable, so `ars-3.4.0` always means this rule set; changing one is a scoring change and needs a new score version.
 
-| Switch | Default | Alternative | Effect of the alternative |
+| Decision | `ars-3.4.0` | The other option | What the choice means |
 |---|---|---|---|
-| `mcpToolCalls` (decision 1) | `readonly-tools`: protocol requests plus two `tools/call`s (a zero-argument tool annotated `readOnlyHint: true`, and an unknown-tool canary), as since ARS 3.2 | `protocol-only`: handshake, `tools/list`, `skills/list` and one `resources/read`; never `tools/call` | `mcp-error-reporting` (2, base) and `mcp-honest-schemas` (2, bonus) become `skip` (not observed) |
-| `ardRequireMediaType` (decision 2) | `false`: an ARD manifest not served as `application/ard+json` counts, with a warning | `true`: it does not count; the AI Catalog fallback still can | Sites whose only discovery file is a JSON-served `ard.json` lose `ard-catalog` (1, base) |
-| `scannerUaVersion` (decision 3) | `3.5` | `3.6` | User agent `GlintbaseScanner/3.6`; no rubric effect; the bot page must say the same |
-| `restoreRemovedChecks` (decision 4) | none | any of the 15 removed ids | Reported as `na`; no score effect; lowers evidence coverage as in 3.3 |
-| `signRequests` (S8) | `false` | `true` (needs `SCANNER_SIGNING_KEY`) | Requests carry Web Bot Auth signatures; no score effect (see Scanner identity) |
+| 1. MCP requests to third-party servers (`mcpToolCalls`) | `protocol-only`: handshake, `tools/list`, `skills/list`, one `resources/read`; never `tools/call` | `readonly-tools` (3.2–3.3): also call a zero-argument `readOnlyHint` tool and an unknown-tool canary | `mcp-error-reporting` (2, base) and `mcp-honest-schemas` (2, bonus) are `skip` on every scan |
+| 2. ARD manifest not served as `application/ard+json` (`ardRequireMediaType`) | counts, with the media type reported as a warning | does not count | Sites serving a valid `ard.json` as `application/json` keep `ard-catalog` |
+| 3. User-agent version token (`scannerUaVersion`) | `3.6` | `3.5` (3.3.1) | The bot page names the same string |
+| 4. The 24 notProbed checks (`restoreRemovedChecks`) | as decided in the audit: 9 implemented, 15 removed | any removed check kept as a reported, never-measured check | — |
+| S8. Signed requests (`signRequests`) | on, when `SCANNER_SIGNING_KEY` is configured | off | No score effect (see Scanner identity) |
 
 ## Scanner identity
 
-Scored requests send `Mozilla/5.0 (compatible; GlintbaseScanner/3.5; +https://glintbase.dev/research/bot)`, unchanged from `ars-3.3.1`; the version token is release decision 3 (see Release switches).
+Scored requests send `Mozilla/5.0 (compatible; GlintbaseScanner/3.6; +https://glintbase.dev/research/bot)`. Only the version token changed from `ars-3.3.1` (`3.5`); the bot page at https://glintbase.dev/research/bot lists the same string.
 
-**Signed requests (S8, off by default).** With `signRequests` on and `SCANNER_SIGNING_KEY` (an Ed25519 key) configured, every request the declared agent sends, including each redirect hop, carries Web Bot Auth headers: HTTP Message Signatures (RFC 9421) following draft-meunier-webbotauth-httpsig-protocol-02 §5.2, covering `@authority` and `signature-agent`, with `created`, `expires` (+300 s), `keyid` (RFC 7638 JWK thumbprint), `alg="ed25519"`, a 64-byte nonce and `tag="web-bot-auth"`, and `Signature-Agent: sig1="https://scan.glintbase.dev"`. The public key is served at `https://scan.glintbase.dev/.well-known/http-message-signatures-directory` (draft-meunier-webbotauth-httpsig-directory-00), which answers 404 until a key is configured. Requests made with the browser identity are never signed. **Evidence:** Glintbase's E6 study (Silent Wall, Part C: does a signature open the wall? forthcoming) sent the same honest identity signed and unsigned to the same frozen sample and found that signing changed no edge decision. Signing therefore has no expected effect on scores; it makes the scanner's identity verifiable.
+**Signed requests (S8).** When `SCANNER_SIGNING_KEY` (an Ed25519 key) is configured on the scanner, every request the declared agent sends, including each redirect hop, carries Web Bot Auth headers: HTTP Message Signatures (RFC 9421) following draft-meunier-webbotauth-httpsig-protocol-02 §5.2, covering `@authority` and `signature-agent`, with `created`, `expires` (+300 s), `keyid` (RFC 7638 JWK thumbprint), `alg="ed25519"`, a 64-byte nonce and `tag="web-bot-auth"`, and `Signature-Agent: sig1="https://scan.glintbase.dev"`. The public key is served at `https://scan.glintbase.dev/.well-known/http-message-signatures-directory` (draft-meunier-webbotauth-httpsig-directory-00), which answers 404 until a key is configured. Requests made with the browser identity are never signed. **Evidence:** Glintbase's E6 study (Silent Wall, Part C: does a signature open the wall? forthcoming) sent the same honest identity signed and unsigned to the same frozen sample and found that signing changed no edge decision. Signing therefore has no expected effect on scores; it makes the scanner's identity verifiable.
 
 ## Changes from ARS 3.3
 
@@ -248,7 +248,7 @@ Scored requests send `Mozilla/5.0 (compatible; GlintbaseScanner/3.5; +https://gl
 - **Archetype from the homepage:** the archetype is refined from the observed homepage (visible text and a storefront-platform signal) instead of the URL alone; the price rule needs cart wording.
 - **Anti-crawler gate:** captcha strings inside scripts, or a captcha widget on a form, no longer fail the gate on a 2xx page with real content.
 - **Redirects:** a response still redirecting after the redirect limit is a failed fetch. In 3.3 the final 3xx was treated as a successful response.
-- **Release switches** for the open decisions and **S8** request signing, off by default (see Release switches).
+- **MCP probing is protocol-only** (no `tools/call`), the user agent says `GlintbaseScanner/3.6`, and requests are **signed** (S8) when a key is configured (see Release decisions).
 - Product and packages 3.6.0.
 
 Because rules and measured inputs changed, **`ars-3.4.0` scores are not compared with `ars-3.3.x` scores**, and neither are coverage figures.
@@ -263,4 +263,6 @@ Because rules and measured inputs changed, **`ars-3.4.0` scores are not compared
 - **Content Signals:** only the `*` group is compared; signals in named-agent groups are not. Only the homepage URL is compared, not deeper pages.
 - **MCP Apps:** only the first declared UI resource is read.
 - **GraphQL:** only `/graphql` and `/api/graphql` on the scanned origin are tried.
-- **Registry availability, GitHub owner match, OpenAPI discovery, declared-not-verified identity, one network vantage point, endpoint choice, auth-gated MCP without RFC 9728, the weight of an absent MCP server, archetype-driven rubric:** unchanged from ARS 3.3.
+- **Registry availability, GitHub owner match, OpenAPI discovery, one network vantage point, endpoint choice, auth-gated MCP without RFC 9728, the weight of an absent MCP server, archetype-driven rubric:** unchanged from ARS 3.3.
+- **Signed, not registered:** requests are signed and verifiable against the key directory, but the scanner does not come from published IP ranges and is not registered in any edge's verified-bot programme, so edges may still treat it as an unverified agent.
+- **No tool calls:** because the scanner never sends `tools/call`, it cannot observe whether an MCP server reports errors in-channel or whether its schemas match what its tools accept.

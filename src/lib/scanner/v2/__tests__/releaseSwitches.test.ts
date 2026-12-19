@@ -1,5 +1,5 @@
 /**
- * ARS 3.4 release switches (src/lib/scanner/scoringPolicy.ts): each decision tested both ways, and
+ * ARS 3.4 release decisions (src/lib/scanner/scoringPolicy.ts): each tested both ways, and
  * S8 request signing. Tests flip SCORING_POLICY and restore it afterwards.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
@@ -39,9 +39,9 @@ function mockFetch(handler: Handler) {
 }
 const byId = (checks: { checkId: string }[]) => new Map(checks.map((c: any) => [c.checkId, c]));
 
-describe('defaults keep ARS 3.3 behaviour until each decision is made', () => {
-  it('ships with readonly tool calls, plain-JSON ARD counted, UA 3.5, nothing restored, signing off', () => {
-    expect(DEFAULTS).toEqual({ mcpToolCalls: 'readonly-tools', ardRequireMediaType: false, scannerUaVersion: '3.5', restoreRemovedChecks: [], signRequests: false });
+describe('ARS 3.4 ships the decisions of 2026-12-17', () => {
+  it('protocol-only MCP, plain-JSON ARD counted with a warning, UA 3.6, nothing restored, signing on', () => {
+    expect(DEFAULTS).toEqual({ mcpToolCalls: 'protocol-only', ardRequireMediaType: false, scannerUaVersion: '3.6', restoreRemovedChecks: [], signRequests: true });
   });
 
   it('decision 3: the agent user agent carries the policy version', () => {
@@ -69,7 +69,16 @@ function legacyServer() {
 }
 
 describe('decision 1: MCP tool calls', () => {
-  it('readonly-tools (default) calls the read-only tool and the canary', async () => {
+  it('the default probe sends no tools/call', async () => {
+    const methods = legacyServer();
+    const live = await probeMcpServer('https://acme.dev/mcp');
+    expect(methods).not.toContain('tools/call');
+    expect(live.toolCallsAllowed).toBe(false);
+    expect(live.safeCallTool).toBeUndefined();
+  });
+
+  it('readonly-tools (ARS 3.3 behaviour) calls the read-only tool and the canary', async () => {
+    setPolicy({ mcpToolCalls: 'readonly-tools' });
     const methods = legacyServer();
     const live = await probeMcpServer('https://acme.dev/mcp');
     expect(methods.filter((m) => m === 'tools/call')).toHaveLength(2);
@@ -177,13 +186,14 @@ describe('S8: Web Bot Auth request signing', () => {
     expect(Buffer.from(nonce, 'base64')).toHaveLength(64);
   });
 
-  it('adds nothing unless the switch is on and a key is set', () => {
+  it('signs only when the switch is on and a key is set', () => {
+    // Switch on (the 3.4 default) but no key configured: nothing is signed.
     expect(requestSignatureHeaders('https://a.dev/')).toEqual({});
     process.env.SCANNER_SIGNING_KEY = pem;
     resetScannerSigningKey();
-    expect(requestSignatureHeaders('https://a.dev/')).toEqual({});
-    setPolicy({ signRequests: true });
     expect(Object.keys(requestSignatureHeaders('https://a.dev/'))).toEqual(['Signature-Agent', 'Signature-Input', 'Signature']);
+    setPolicy({ signRequests: false });
+    expect(requestSignatureHeaders('https://a.dev/')).toEqual({});
   });
 
   it('fetchResource signs each request as the declared agent, never as the browser identity', async () => {

@@ -86,8 +86,9 @@ describe('probeUsability', () => {
     expect(c.get('mcp-tools-destructive-hint')!.status).toBe('warn');
     expect(c.get('mcp-prompts-listing')!.status).toBe('pass');
     expect(c.get('mcp-resources-listing')!.status).toBe('warn');
-    expect(c.get('mcp-error-reporting')!.status).toBe('pass');
-    expect(c.get('mcp-honest-schemas')!.status).toBe('pass');
+    // ARS 3.4 sends no tools/call (protocol-only), so both tool-call checks are not observed.
+    expect(c.get('mcp-error-reporting')!.status).toBe('skip');
+    expect(c.get('mcp-honest-schemas')!.status).toBe('skip');
     // ARS 3.4: mcp-ssrf-guard left the registry; MCP Apps and skills are read from the live server.
     expect(c.get('mcp-ssrf-guard')).toBeUndefined();
     expect(c.get('mcp-app-registry')!.status).toBe('warn');
