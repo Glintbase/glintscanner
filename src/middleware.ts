@@ -3,6 +3,8 @@ import type { NextRequest } from 'next/server';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import { platformClientIp } from './lib/clientIp';
+import { MARKDOWN_TWINS, PAGE_VARY, SITE_URL, markdownHeaders, prefersMarkdown } from './lib/agentFiles/markdown';
+import { homeMarkdown, mcpMarkdown, simulateMarkdown, toolsMarkdown } from './lib/agentFiles/pages';
 
 // Memory fallback settings (configurable via env)
 const MEMORY_LIMIT = Number(process.env.MEMORY_LIMIT) || 10;
@@ -190,12 +192,74 @@ async function applyRule(rule: LimitRule, ip: string): Promise<NextResponse | nu
   });
 }
 
+const ARD_URL = `${SITE_URL}/.well-known/ard.json`;
+
+/**
+ * Twins with no server-side data, answered by the middleware itself. Next 14.2.35 resets Vary to
+ * its RSC headers on every app route (route handlers and rewrites included), which drops
+ * `Accept`; a middleware response keeps it. The leaderboard and race twins need server data and
+ * stay route handlers.
+ */
+const STATIC_TWINS: Readonly<Record<string, () => string>> = {
+  '/index.md': homeMarkdown,
+  '/mcp.md': mcpMarkdown,
+  '/tools.md': toolsMarkdown,
+  '/simulate.md': simulateMarkdown,
+};
+
+function staticTwinResponse(twin: string, page: string): NextResponse | null {
+  const render = STATIC_TWINS[twin];
+  if (!render) return null;
+  const headers = markdownHeaders(twin);
+  headers.Vary = PAGE_VARY;
+  if (page === '/') headers.Link += `, <${ARD_URL}>; rel="ard"`;
+  return new NextResponse(render(), { status: 200, headers });
+}
+
+/**
+ * Markdown agent view of the main pages. A GET/HEAD whose Accept header prefers text/markdown is
+ * rewritten to the page's twin (/index.md, /leaderboard.md, ...); everything else gets the HTML
+ * with a `Link: <twin>; rel="alternate"; type="text/markdown"`. Both carry `Vary: Accept`, and the
+ * homepage also advertises its ARD manifest (`rel="ard"`).
+ */
+function negotiatePage(request: NextRequest, path: string): NextResponse | null {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  // Direct requests for a static twin (/index.md, /mcp.md, ...).
+  if (STATIC_TWINS[path]) {
+    const page = Object.keys(MARKDOWN_TWINS).find((p) => MARKDOWN_TWINS[p] === path) ?? '/';
+    return staticTwinResponse(path, page);
+  }
+  const twin = MARKDOWN_TWINS[path];
+  if (!twin) return null;
+
+  const ard = path === '/' ? `, <${ARD_URL}>; rel="ard"` : '';
+  let res: NextResponse;
+  if (prefersMarkdown(request.headers.get('accept'))) {
+    const direct = staticTwinResponse(twin, path);
+    if (direct) return direct;
+    const url = request.nextUrl.clone();
+    url.pathname = twin;
+    res = NextResponse.rewrite(url);
+    res.headers.set('Link', `<${SITE_URL}${path}>; rel="canonical"${ard}`);
+  } else {
+    res = NextResponse.next();
+    res.headers.set('Link', `<${SITE_URL}${twin}>; rel="alternate"; type="text/markdown"${ard}`);
+    // The homepage is public and credential-free; agents may read it cross-origin.
+    if (path === '/') res.headers.set('Access-Control-Allow-Origin', '*');
+  }
+  res.headers.set('Vary', PAGE_VARY);
+  return res;
+}
+
 export async function middleware(request: NextRequest) {
   try {
     // CORS preflights are free; don't spend quota on them.
     if (request.method === 'OPTIONS') return NextResponse.next();
 
     const path = request.nextUrl.pathname;
+    const page = negotiatePage(request, path);
+    if (page) return page;
+
     const rule = RULES.find((r) => r.matches(path));
     if (!rule) return NextResponse.next();
 
@@ -209,6 +273,19 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // Pages with a Markdown twin (content negotiation, see negotiatePage).
+    '/',
+    '/leaderboard',
+    '/race',
+    '/mcp',
+    '/tools',
+    '/simulate',
+    // Static Markdown twins answered by the middleware (STATIC_TWINS).
+    '/index.md',
+    '/mcp.md',
+    '/tools.md',
+    '/simulate.md',
+    // Rate-limited API routes.
     '/api/scan',
     '/api/scan/:path*',
     '/api/simulate',

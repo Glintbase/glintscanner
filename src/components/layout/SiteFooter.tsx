@@ -10,14 +10,30 @@ export function SiteFooter() {
           © 2025 Glintbase Protocol
         </span>
       </div>
-      <a
-        href="https://glintbase.dev"
-        target="_blank"
-        rel="noreferrer"
-        className="text-[10px] font-mono text-white/20 hover:text-[#FF3300] uppercase tracking-widest transition-colors"
-      >
-        glintbase.dev →
-      </a>
+      {/* Machine-readable entry points, linked so agents and crawlers find them from any page. */}
+      <nav aria-label="For agents" className="flex items-center gap-4">
+        {[
+          ["/llms.txt", "llms.txt"],
+          ["/agents.md", "agents.md"],
+          ["/openapi.json", "API"],
+        ].map(([href, label]) => (
+          <a
+            key={href}
+            href={href}
+            className="text-[10px] font-mono text-white/20 hover:text-[#FF3300] uppercase tracking-widest transition-colors"
+          >
+            {label}
+          </a>
+        ))}
+        <a
+          href="https://glintbase.dev"
+          target="_blank"
+          rel="noreferrer"
+          className="text-[10px] font-mono text-white/20 hover:text-[#FF3300] uppercase tracking-widest transition-colors"
+        >
+          glintbase.dev →
+        </a>
+      </nav>
     </footer>
   );
 }
