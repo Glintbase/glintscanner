@@ -159,7 +159,7 @@ describe('MCP Client & Server E2E Verification', () => {
       });
       expect(govSkillResult.isError).toBeFalsy();
       const govText = (govSkillResult.content[0] as { text: string }).text;
-      expect(govText).toContain('Enterprise Agent Security & Zero-Trust Governance');
+      expect(govText).toContain('Agent-Facing API Safety');
       expect(govText).toContain('OWASP');
       expect(govText).toContain('Idempotency');
 
@@ -207,7 +207,7 @@ describe('MCP Client & Server E2E Verification', () => {
       expect(resourceData.contents).toHaveLength(1);
       expect(resourceData.contents[0].mimeType).toBe('text/markdown');
       const rText = (resourceData.contents[0] as { text: string }).text;
-      expect(rText).toContain('Enterprise Agent Security & Zero-Trust Governance');
+      expect(rText).toContain('Agent-Facing API Safety');
     } finally {
       await client.close();
       await server.close();

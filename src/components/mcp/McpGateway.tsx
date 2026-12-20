@@ -288,7 +288,7 @@ const BUNDLED_SKILLS = [
   },
   {
     name: "token-tax-and-schema-optimizer",
-    title: "Token Tax & Schema Optimizer",
+    title: "Doc Size & Schema Clarity",
     uri: "skill://glintbase/token-tax-and-schema-optimizer",
     desc: "Techniques to keep docs compact and parameter schemas unambiguous for agents.",
   },
@@ -306,9 +306,9 @@ const BUNDLED_SKILLS = [
   },
   {
     name: "enterprise-agent-governance",
-    title: "Enterprise Agent Governance",
+    title: "Agent-Facing API Safety",
     uri: "skill://glintbase/enterprise-agent-governance",
-    desc: "Mapping agent readiness to OWASP Top 10 for LLMs, ISO/IEC 42001, and SOC2 audit compliance.",
+    desc: "Real 404s, idempotent writes, scoped OAuth credentials and traceable agent traffic.",
   },
 ];
 

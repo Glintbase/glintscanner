@@ -52,10 +52,10 @@ Available natively in your agent client as MCP Prompts (`optimize-<skill>`) and 
 3. **`agent-auth-handbook`**: Machine-to-machine authentication standards (WorkOS `auth.md`, OAuth 2.1, Bearer scopes).
 4. **`streamable-mcp-builder`**: Streamable HTTP MCP server architecture for Next.js and Express.
 5. **`webmcp-browser-integration`**: Client-side browser agent tools via `window.modelContext` and DOM tool tags.
-6. **`token-tax-and-schema-optimizer`**: Schema friction reduction and context-window token bloat elimination.
-7. **`flight-simulator-replay`**: Synthetic agent persona diagnostics (Claude Code, Cursor, Perplexity, Swarm).
+6. **`token-tax-and-schema-optimizer`**: Keeping docs compact for agents and writing unambiguous OpenAPI / MCP schemas, and how to measure both.
+7. **`flight-simulator-replay`**: How to read `glintbase_simulate_flight` results: what is measured, what is estimated, and what it does not tell you.
 8. **`zero-drift-ci-gate`**: GitHub Actions quality gate configuration and PR comments.
-9. **`enterprise-agent-governance`**: Zero-Trust security, soft-404 barriers, mutation idempotency, and OWASP/ISO 42001 mapping.
+9. **`enterprise-agent-governance`**: Agent-facing API safety: real 404s, idempotent writes, scoped OAuth credentials and traceable agent traffic.
 
 ## Golden path
 
