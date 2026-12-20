@@ -348,31 +348,37 @@ export function WebMcpProvider({ children }: { children: React.ReactNode }) {
 
   'token-tax-and-schema-optimizer': {
     name: 'token-tax-and-schema-optimizer',
-    title: 'Token Tax & Schema Friction Elimination',
-    description: 'Techniques for minimizing prompt bloat and eliminating ambiguous OpenAPI / MCP schemas that trigger hallucinations.',
+    title: 'Doc Size & Schema Clarity',
+    description: 'How to keep docs compact for agents and write OpenAPI / MCP schemas that leave no guesswork, and how to measure both.',
     uri: 'skill://glintbase/token-tax-schema',
-    tags: ['token-tax', 'prompt-bloat', 'schema-friction', 'hallucination'],
+    tags: ['doc-size', 'context-budget', 'schema-lint', 'openapi', 'mcp'],
     content: `---
 name: token-tax-and-schema-optimizer
-title: Token Tax & Schema Friction Elimination
-version: 3.0.0
+title: Doc Size & Schema Clarity
+version: 4.0.0
 ---
 
-# Token Tax & Schema Friction Elimination
+# Doc Size & Schema Clarity
 
-## 1. The Token Tax Formula
-The **Token Tax** measures the ratio of non-executable tokens (navbars, tracking scripts, CSS, repetitive marketing copy) an agent must ingest before reaching actionable API parameters:
+Agents read your docs inside a limited context window. Pages padded with navigation, scripts and repeated marketing copy cost context and push the useful part further away. Schemas without types or descriptions leave the agent to guess.
 
-$$\\text{Prompt Bloat Multiplier} = \\frac{\\text{Raw Page Tokens}}{\\text{Semantic Markdown Tokens}}$$
+## 1. Measure what you serve
+- Compare the raw HTML of a doc page with a clean Markdown version of the same page (for example via \`llms.txt\` / \`llms-full.txt\` or a \`.md\` route). The ratio of their sizes is your own number for how much overhead an agent pays; there is no universal target.
+- Locally, \`glintbase_measure_doc_size\` (in \`npx @glintbase/cli mcp\`) reports bytes and characters per doc file. Its token counts are estimates (characters / 4); real counts depend on the model's tokenizer.
 
-Target: Bloat Multiplier $\\le 1.8\\times$. Unoptimized sites regularly exceed $12.5\\times$, wasting millions of tokens.
+## 2. Keep docs compact
+- Serve a Markdown version of key pages and list them in \`/llms.txt\`.
+- Put the request/response contract near the top of a page, before long prose.
+- Avoid repeating the same boilerplate on every page.
 
-## 2. Eliminating Schema Friction
-LLMs hallucinate parameters when schemas lack explicit descriptions or use loose types:
-- **Never use \`type: "object"\` without \`properties\`**: Define explicit nested types.
-- **Always specify \`required: [...]**\`: Explicitly enumerate mandatory fields.
-- **Provide semantic descriptions**: Every property should explain its format, unit, and example.
-- **Use String Enums instead of arbitrary text**: Restrict valid inputs using \`enum: ["USD", "EUR"]\`.
+## 3. Write schemas that leave no guesswork
+- **Give every property a type.** Never use \`type: "object"\` without \`properties\`.
+- **List required fields** with \`required: [...]\`, so it is clear what may be omitted.
+- **Describe every property**: format, unit and an example (\`amount_cents\`: "integer, US cents, e.g. 1999").
+- **Use enums for closed sets**: \`enum: ["USD", "EUR"]\` instead of free text.
+- **Make names and descriptions agree on units** (\`timeout_ms\` should not say "seconds").
+
+Locally, \`glintbase_lint_schemas\` checks your \`openapi.json\`, \`swagger.json\` and MCP tool schemas for these issues and gives the file and JSON location of each.
 `,
   },
 
@@ -390,7 +396,7 @@ version: 4.0.0
 
 # Simulate Preview: Reading the Results
 
-\`glintbase_simulate_flight\` is a preview. It fetches the target's homepage and checks four standard agent files at the site root: \`/llms.txt\`, \`/openapi.json\`, \`/robots.txt\` and \`/auth.md\`. No agent runs in this preview.
+\`glintbase_simulate_flight\` is a preview served by the hosted endpoint (\`https://scan.glintbase.dev/api/mcp\`); it is not part of the local CLI server. It fetches the target's homepage and checks four standard agent files at the site root: \`/llms.txt\`, \`/openapi.json\`, \`/robots.txt\` and \`/auth.md\`. No agent runs in this preview.
 
 ## What is measured
 - HTTP status, response size and time for every request.
@@ -410,6 +416,8 @@ version: 4.0.0
 }
 \`\`\`
 The intent only decides which fixes are relevant (for example, an OpenAPI suggestion for API-related intents).
+
+To watch real agents (Claude Code, OpenCode, Codex) attempt a task on the site, use the live agent race at https://scan.glintbase.dev/race.
 `,
   },
 
@@ -459,37 +467,36 @@ jobs:
 
   'enterprise-agent-governance': {
     name: 'enterprise-agent-governance',
-    title: 'Enterprise Agent Security & Zero-Trust Governance',
-    description: 'Zero-Trust machine identity, soft-404 anti-hallucination barriers, mutation idempotency locks, and OWASP/ISO 42001 compliance standards.',
+    title: 'Agent-Facing API Safety',
+    description: 'Practical safeguards for APIs and docs used by autonomous agents: real 404s, idempotent writes, scoped credentials and traceable agent traffic.',
     uri: 'skill://glintbase/agent-governance',
-    tags: ['enterprise', 'security', 'zero-trust', 'owasp', 'iso42001', 'idempotency'],
+    tags: ['security', 'idempotency', 'oauth', 'mcp', 'logging'],
     content: `---
 name: enterprise-agent-governance
-title: Enterprise Agent Security & Zero-Trust Governance
-version: 3.0.0
-standards: [OWASP-LLM-Top10, ISO-42001, RFC-7807, RFC-9728]
+title: Agent-Facing API Safety
+version: 4.0.0
+references: [RFC-9457, RFC-9728, RFC-8693]
 ---
 
-# Enterprise Agent Security & Zero-Trust Governance
+# Agent-Facing API Safety
 
-Autonomous AI coding agents (Claude Code, Cursor, Windsurf, Devin, Antigravity) pose new architectural attack surfaces for enterprise APIs and documentation portals.
+Coding agents call APIs and read docs without a human checking each step. These safeguards reduce the damage from wrong guesses and retries. They are engineering practice, not a compliance mapping: if you need OWASP or ISO/IEC 42001 coverage, map controls with your own security team against the current versions of those documents.
 
-## 1. Threat Vectors Addressed
+## 1. Return real 404s
+- If unknown routes return HTTP 200 with an app shell, an agent can mistake that page for content.
+- Return a real 404 for unknown paths, ideally as Problem Details JSON (RFC 9457, which replaced RFC 7807) on API routes.
 
-1. **Soft-404 SPA Hallucination Traps (OWASP LLM07)**:
-   - When non-existent routes return HTTP 200 Single-Page App HTML shells, agents attempt to parse HTML markup as API contracts and hallucinate fake parameter schemas.
-   - **Remediation**: Implement strict 404 boundaries returning RFC 7807 Problem Details JSON (\`app/not-found.tsx\` or Express 404 middleware).
+## 2. Make writes safe to retry
+- Agents retry. State-changing endpoints (POST/PUT/PATCH/DELETE) should accept an \`Idempotency-Key\` header and return the original result for a repeated key.
+- On MCP tools, set \`destructiveHint: true\` / \`idempotentHint\` annotations accurately, so clients can ask for confirmation.
 
-2. **Un-Idempotent Machine Mutations (OWASP LLM08)**:
-   - Autonomous agent retries on state-changing endpoints (POST/PUT/DELETE) risk duplicate transactions or irreversible database updates.
-   - **Remediation**: Require \`Idempotency-Key\` / \`X-Idempotency-Key\` headers and declare \`destructiveHint: true\` on MCP tools.
+## 3. Use scoped, short-lived credentials
+- Prefer OAuth with narrow scopes over long-lived static API keys in agent configs.
+- Publish OAuth Protected Resource Metadata (RFC 9728) so clients can find your authorization server; use Token Exchange (RFC 8693) where a service must act on a user's behalf.
+- Document the flow for agents in \`/auth.md\`.
 
-3. **Machine Identity & Ephemeral Credential Rotation (ISO 42001 A.6.2)**:
-   - Eliminates static API keys in agent configurations in favor of RFC 9728 machine token exchange and granular Bearer token scopes.
-   - Standardizes machine discovery via \`/auth.md\`.
-
-4. **Agent Telemetry & Audit Logging (ISO 42001 A.9.1)**:
-   - Log \`X-Agent-ID\`, TLS JA4 fingerprints, and time-to-first-tool-call (TTFTC) to trace autonomous sessions across SIEM pipelines.
+## 4. Make agent traffic traceable
+- Log a client identifier (User-Agent, and a dedicated header if you issue one), the credential used and a request ID for every call, so an agent session can be reconstructed later.
 `,
   },
 };
