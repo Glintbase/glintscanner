@@ -160,28 +160,20 @@ const TOOLS_CATALOG: ToolDefinition[] = [
     outputFormat: "JSON + SVG Image + Replay URL",
   },
   {
-    name: "glintbase_counterfactual_proof",
+    name: "glintbase_measure_doc_size",
     category: "simulation",
-    badge: "What-If Delta",
-    summary: "Before/after empirical proof card",
-    description: "Compares baseline performance against performance with living artifacts installed, proving token savings and failure reduction.",
-    outputFormat: "Comparative Proof Card",
+    badge: "Measured",
+    summary: "What your docs weigh, file by file",
+    description: "Reads your markdown docs from disk and reports bytes and characters per file. Token counts are labelled estimates (characters / 4); a cost appears only if you supply a price.",
+    outputFormat: "Per-file Size Report",
   },
   {
-    name: "glintbase_calculate_token_tax",
+    name: "glintbase_lint_schemas",
     category: "simulation",
-    badge: "Tax Auditor",
-    summary: "Quantifies context window bloat",
-    description: "Calculates the token tax multiplier incurred by unstructured HTML documentation vs machine-readable specs.",
-    outputFormat: "Cost & Tax Multiplier",
-  },
-  {
-    name: "glintbase_check_schema_friction",
-    category: "simulation",
-    badge: "Friction Index",
-    summary: "Evaluates hallucination risk on parameters",
-    description: "Inspects API and MCP parameter schemas for ambiguity, excessive nesting, and type friction.",
-    outputFormat: "Friction Score (0-100)",
+    badge: "Schema Lint",
+    summary: "Lints the schemas your project declares",
+    description: "Checks your openapi.json, swagger.json and MCP tool schemas for missing descriptions and types, missing required lists and unit mismatches. Every issue names its file and JSON location.",
+    outputFormat: "Issues with File + Location",
   },
 
   // Sandboxing
@@ -218,14 +210,6 @@ const TOOLS_CATALOG: ToolDefinition[] = [
     summary: "CI quality gate with PR comments",
     description: "Evaluates git drift against an ARS threshold and outputs ready-to-paste GitHub step summary markdown.",
     outputFormat: "GitHub Step Summary",
-  },
-  {
-    name: "glintbase_compliance_report",
-    category: "security",
-    badge: "Enterprise",
-    summary: "OWASP Top 10 for LLMs & ISO 42001 assessment",
-    description: "Produces executive-level compliance mapping across prompt injection barriers, data boundary leakage, and agent auth.",
-    outputFormat: "Executive Governance Doc",
   },
   {
     name: "glintbase_audit_canaries",
@@ -306,13 +290,13 @@ const BUNDLED_SKILLS = [
     name: "token-tax-and-schema-optimizer",
     title: "Token Tax & Schema Optimizer",
     uri: "skill://glintbase/token-tax-and-schema-optimizer",
-    desc: "Techniques to eliminate context window bloat, reduce parameter cognitive friction, and avoid hallucinations.",
+    desc: "Techniques to keep docs compact and parameter schemas unambiguous for agents.",
   },
   {
     name: "flight-simulator-replay",
     title: "Flight Simulator Replay",
     uri: "skill://glintbase/flight-simulator-replay",
-    desc: "Debug agent navigation trajectories, analyze breadcrumb traces, and prove counterfactual fixes.",
+    desc: "Read the navigation preview from glintbase_simulate_flight: which agent files were fetched, their statuses, and the replay link.",
   },
   {
     name: "zero-drift-ci-gate",
@@ -463,7 +447,7 @@ export function McpGateway() {
         </div>
       </section>
 
-      {/* ── 3. 17 Composable Tools Catalog ── */}
+      {/* ── 3. 15 Composable Tools Catalog ── */}
       <section className="w-full mb-16">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
@@ -471,11 +455,11 @@ export function McpGateway() {
               <Terminal size={14} />
               <span>Composable Engine</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white">The 17 Production MCP Tools</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white">The 15 Production MCP Tools</h2>
             <p className="text-sm text-white/55 mt-1">
               Engineered for low token consumption, high signal density, and multi-modal feedback.
-              The hosted endpoint serves the five tools marked <span className="text-emerald-400">Hosted</span>; all 17 run in the local server
-              (<code className="font-mono text-white/70">npx @glintbase/cli mcp</code>).
+              The hosted endpoint serves the five tools marked <span className="text-emerald-400">Hosted</span>. The local server
+              (<code className="font-mono text-white/70">npx @glintbase/cli mcp</code>, v4) runs the other 14, everything except the hosted-only <code className="font-mono text-white/70">glintbase_simulate_flight</code> preview.
             </p>
           </div>
 
@@ -483,11 +467,11 @@ export function McpGateway() {
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-xl bg-[#121214] border border-white/[0.08]">
             {(
               [
-                { id: "all", label: "All (17)" },
+                { id: "all", label: "All (15)" },
                 { id: "audit", label: "Audit (3)" },
-                { id: "simulation", label: "Simulation (4)" },
+                { id: "simulation", label: "Preview & Lint (3)" },
                 { id: "sandbox", label: "Sandbox (3)" },
-                { id: "security", label: "Security (5)" },
+                { id: "security", label: "Security (4)" },
                 { id: "skills", label: "Skills (2)" },
               ] as const
             ).map((cat) => (
@@ -553,7 +537,7 @@ export function McpGateway() {
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white">9 Bundled Agent Skills</h2>
             <p className="text-sm text-white/55 mt-1">
-              Registered as native <code className="font-mono text-white/70">skill://glintbase/*</code> resources and optimization prompts.
+              Registered as native <code className="font-mono text-white/70">skill://glintbase/*</code> resources and optimization prompts. The local CLI server (v4) currently serves 7: <code className="font-mono text-white/70">token-tax-and-schema-optimizer</code> and <code className="font-mono text-white/70">flight-simulator-replay</code> are being revised.
             </p>
           </div>
 
