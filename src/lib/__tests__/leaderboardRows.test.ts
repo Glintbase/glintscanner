@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { fetchAllPages, dedupeLatestBySlug, type LeaderboardScanRow } from '../leaderboardRows';
+import { fetchAllPages, dedupeLatestBySlug, rankLeaderboard, type LeaderboardScanRow } from '../leaderboardRows';
+import { ARS_SCORE_VERSION } from '../scanner/version';
 
 const row = (id: string, url: string, score: number, extra: Partial<LeaderboardScanRow> = {}): LeaderboardScanRow => ({
   id,
@@ -44,5 +45,26 @@ describe('dedupeLatestBySlug', () => {
       ['attacker', 'evil', 'Attacker'],
       ['next-js', 'next', 'Next-js'],
     ]);
+  });
+});
+
+describe('rankLeaderboard', () => {
+  it('ranks current-version scans only, highest first, one per slug', () => {
+    const rows = [
+      row('a', 'https://stripe.com', 70, { score_version: ARS_SCORE_VERSION }),
+      row('old', 'https://github.com', 99, { score_version: 'ars-3.2.0' }),
+      row('b', 'https://neon.tech', 85, { score_version: ARS_SCORE_VERSION }),
+      row('a-old', 'https://stripe.com', 90, { score_version: ARS_SCORE_VERSION }),
+    ];
+    expect(rankLeaderboard(rows).map((e) => [e.rank, e.slug, e.id, e.score])).toEqual([
+      [1, 'neon', 'b', 85],
+      [2, 'stripe', 'a', 70],
+    ]);
+  });
+
+  it('falls back to every scan when none is on the current version, and handles no data', () => {
+    const rows = [row('x', 'https://stripe.com', 40), row('y', 'https://neon.tech', 60)];
+    expect(rankLeaderboard(rows).map((e) => e.id)).toEqual(['y', 'x']);
+    expect(rankLeaderboard(null)).toEqual([]);
   });
 });
