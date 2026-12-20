@@ -757,13 +757,14 @@ export async function probeUsability(
     }
   }
 
-  // Both checks below need a tools/call. Under the protocol-only policy none is sent: not observed.
-  const PROTOCOL_ONLY = 'Not observed: the protocol-only policy sends no tools/call';
-  const toolCallsSent = live?.toolCallsAllowed !== false;
+  // mcp-error-reporting needs the unknown-tool canary; mcp-honest-schemas needs a call to a real
+  // (read-only) tool. When the policy does not allow the call, the check is not observed.
+  const canarySent = live?.canaryAllowed !== false;
+  const realToolCallAllowed = live?.toolCallsAllowed !== false;
 
   // Error channel integrity (canary call to a non-existent tool)
-  if (handshakeOk && live && !toolCallsSent) {
-    record('mcp-error-reporting', 'skip', PROTOCOL_ONLY);
+  if (handshakeOk && live && !canarySent) {
+    record('mcp-error-reporting', 'skip', 'Not observed: the protocol-only policy sends no tools/call');
   } else if (handshakeOk && live) {
     const ok = live.inChannelErrorsVerified;
     record(
@@ -779,8 +780,8 @@ export async function probeUsability(
   }
 
   // Schema honesty needs a safe (readOnlyHint, zero-argument) tool to call.
-  if (handshakeOk && live && !toolCallsSent) {
-    record('mcp-honest-schemas', 'skip', PROTOCOL_ONLY);
+  if (handshakeOk && live && !realToolCallAllowed) {
+    record('mcp-honest-schemas', 'skip', 'Not observed: the scanner never calls a real tool on a third-party MCP server');
   } else if (live?.dishonestSchemaDetected) {
     record('mcp-honest-schemas', 'fail', `Tool "${live.safeCallTool}" declares no required arguments but rejects calls without them`);
   } else if (live?.safeCallTool) {

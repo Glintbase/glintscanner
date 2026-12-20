@@ -176,7 +176,7 @@ MCP discovery, the dual-era live probe, tool-schema checks, Server Cards, auth.m
 
 **Removed in 3.4:** `mcp-sampling-support`, `mcp-roots-support`, `mcp-ssrf-guard`, `api-sdk-documentation`, `api-grpc-reflection`, `api-error-actionability`.
 
-**Read-only MCP probing (decision 1).** Since 3.4 the scanner sends only protocol requests to an MCP server it does not own: `server/discover` or `initialize`, `tools/list`, `skills/list` when the Skills extension is declared, and one `resources/read` of a declared MCP Apps UI resource. It **never sends `tools/call`**, the rule Glintbase's MCP reliability studies follow. Through 3.3 it also called one zero-argument tool annotated `readOnlyHint: true` and an unknown-tool canary; without them, `mcp-error-reporting` (2, base) and `mcp-honest-schemas` (2, bonus) are `skip` (not observed) on every scan, so they no longer count for or against a site. The other new requests are a GraphQL introspection query (read-only).
+**Read-only MCP probing (decision 1).** Since 3.4 the scanner sends only protocol requests to an MCP server it does not own: `server/discover` or `initialize`, `tools/list`, `skills/list` when the Skills extension is declared, and one `resources/read` of a declared MCP Apps UI resource, plus **one `tools/call` to a tool name that cannot exist** (`__glintbase_canary_invalid_tool_probe__`, empty arguments), which tests whether the server reports errors in-channel (`mcp-error-reporting`, 2, base). It **never calls a real tool**, the rule Glintbase's MCP reliability studies follow. Through 3.3 it also called one zero-argument tool annotated `readOnlyHint: true`; without that call, `mcp-honest-schemas` (2, bonus) is `skip` (not observed) on every scan, so it no longer counts for or against a site. The other new requests are a GraphQL introspection query (read-only).
 
 ### Payments
 
@@ -224,7 +224,7 @@ Four decisions and S8 were settled on 2026-12-17. Each is a constant in `src/lib
 
 | Decision | `ars-3.4.0` | The other option | What the choice means |
 |---|---|---|---|
-| 1. MCP requests to third-party servers (`mcpToolCalls`) | `protocol-only`: handshake, `tools/list`, `skills/list`, one `resources/read`; never `tools/call` | `readonly-tools` (3.2–3.3): also call a zero-argument `readOnlyHint` tool and an unknown-tool canary | `mcp-error-reporting` (2, base) and `mcp-honest-schemas` (2, bonus) are `skip` on every scan |
+| 1. MCP requests to third-party servers (`mcpToolCalls`) | `canary-only`: handshake, `tools/list`, `skills/list`, one `resources/read`, and the unknown-tool canary; never a real tool | `readonly-tools` (3.2–3.3): also call a zero-argument `readOnlyHint` tool; `protocol-only`: no `tools/call` at all | `mcp-honest-schemas` (2, bonus) is `skip` on every scan; `mcp-error-reporting` is still measured |
 | 2. ARD manifest not served as `application/ard+json` (`ardRequireMediaType`) | counts, with the media type reported as a warning | does not count | Sites serving a valid `ard.json` as `application/json` keep `ard-catalog` |
 | 3. User-agent version token (`scannerUaVersion`) | `3.6` | `3.5` (3.3.1) | The bot page names the same string |
 | 4. The 24 notProbed checks (`restoreRemovedChecks`) | as decided in the audit: 9 implemented, 15 removed | any removed check kept as a reported, never-measured check | — |
@@ -248,7 +248,7 @@ Scored requests send `Mozilla/5.0 (compatible; GlintbaseScanner/3.6; +https://gl
 - **Archetype from the homepage:** the archetype is refined from the observed homepage (visible text and a storefront-platform signal) instead of the URL alone; the price rule needs cart wording.
 - **Anti-crawler gate:** captcha strings inside scripts, or a captcha widget on a form, no longer fail the gate on a 2xx page with real content.
 - **Redirects:** a response still redirecting after the redirect limit is a failed fetch. In 3.3 the final 3xx was treated as a successful response.
-- **MCP probing is protocol-only** (no `tools/call`), the user agent says `GlintbaseScanner/3.6`, and requests are **signed** (S8) when a key is configured (see Release decisions).
+- **MCP probing never calls a real tool** (only the unknown-tool canary), the user agent says `GlintbaseScanner/3.6`, and requests are **signed** (S8) when a key is configured (see Release decisions).
 - Product and packages 3.6.0.
 
 Because rules and measured inputs changed, **`ars-3.4.0` scores are not compared with `ars-3.3.x` scores**, and neither are coverage figures.
@@ -265,4 +265,4 @@ Because rules and measured inputs changed, **`ars-3.4.0` scores are not compared
 - **GraphQL:** only `/graphql` and `/api/graphql` on the scanned origin are tried.
 - **Registry availability, GitHub owner match, OpenAPI discovery, one network vantage point, endpoint choice, auth-gated MCP without RFC 9728, the weight of an absent MCP server, archetype-driven rubric:** unchanged from ARS 3.3.
 - **Signed, not registered:** requests are signed and verifiable against the key directory, but the scanner does not come from published IP ranges and is not registered in any edge's verified-bot programme, so edges may still treat it as an unverified agent.
-- **No tool calls:** because the scanner never sends `tools/call`, it cannot observe whether an MCP server reports errors in-channel or whether its schemas match what its tools accept.
+- **No real tool calls:** because the scanner never calls a real tool, it cannot observe whether a tool's declared schema matches what it accepts (`mcp-honest-schemas`).

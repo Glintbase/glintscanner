@@ -10,10 +10,13 @@
  *   `skills/list`, one `resources/read`) plus two `tools/call`s: a zero-argument tool the server
  *   annotates `readOnlyHint: true` (`mcp-honest-schemas`) and an unknown-tool canary
  *   (`mcp-error-reporting`).
- * - `protocol-only` (chosen for 3.4): the same protocol requests, never `tools/call`. Then
- *   `mcp-error-reporting` (2, base) and `mcp-honest-schemas` (2, bonus) are `skip`: not observed.
+ * - `canary-only` (chosen for 3.4): protocol requests plus the unknown-tool canary (a tool name that
+ *   cannot exist, empty arguments), so in-channel error reporting is still measured; never a real tool.
+ *   `mcp-honest-schemas` (2, bonus), which needs a real tool call, is `skip`: not observed. This is
+ *   the rule Glintbase's MCP reliability studies follow.
+ * - `protocol-only`: never `tools/call` at all; `mcp-error-reporting` (2, base) is also `skip`.
  */
-export type McpToolCallPolicy = 'readonly-tools' | 'protocol-only';
+export type McpToolCallPolicy = 'readonly-tools' | 'canary-only' | 'protocol-only';
 
 export interface ScoringPolicy {
   mcpToolCalls: McpToolCallPolicy;
@@ -44,7 +47,7 @@ export interface ScoringPolicy {
 
 /** The ARS 3.4 decisions (2026-12-17). */
 export const SCORING_POLICY: ScoringPolicy = {
-  mcpToolCalls: 'protocol-only',
+  mcpToolCalls: 'canary-only',
   ardRequireMediaType: false,
   scannerUaVersion: '3.6',
   restoreRemovedChecks: [],

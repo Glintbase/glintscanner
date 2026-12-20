@@ -40,8 +40,8 @@ function mockFetch(handler: Handler) {
 const byId = (checks: { checkId: string }[]) => new Map(checks.map((c: any) => [c.checkId, c]));
 
 describe('ARS 3.4 ships the decisions of 2026-12-17', () => {
-  it('protocol-only MCP, plain-JSON ARD counted with a warning, UA 3.6, nothing restored, signing on', () => {
-    expect(DEFAULTS).toEqual({ mcpToolCalls: 'protocol-only', ardRequireMediaType: false, scannerUaVersion: '3.6', restoreRemovedChecks: [], signRequests: true });
+  it('canary-only MCP, plain-JSON ARD counted with a warning, UA 3.6, nothing restored, signing on', () => {
+    expect(DEFAULTS).toEqual({ mcpToolCalls: 'canary-only', ardRequireMediaType: false, scannerUaVersion: '3.6', restoreRemovedChecks: [], signRequests: true });
   });
 
   it('decision 3: the agent user agent carries the policy version', () => {
@@ -52,13 +52,14 @@ describe('ARS 3.4 ships the decisions of 2026-12-17', () => {
 // ---------------------------------------------------------------------------
 // Decision 1: MCP tool calls
 // ---------------------------------------------------------------------------
-function legacyServer() {
+function legacyServer(onCall?: (toolName: string) => void) {
   const methods: string[] = [];
   mockFetch((url, o) => {
     if (url !== 'https://acme.dev/mcp') return undefined;
     if (o.method !== 'POST') return { ok: false, httpStatus: 405 };
     const body = JSON.parse(o.body);
     methods.push(body.method);
+    if (body.method === 'tools/call') onCall?.(body.params.name);
     const reply = (p: any) => ({ body: JSON.stringify({ jsonrpc: '2.0', id: body.id, ...p }) });
     if (body.method === 'initialize') return reply({ result: { protocolVersion: '2025-11-25', capabilities: { tools: {} } } });
     if (body.method === 'tools/list') return reply({ result: { tools: [{ name: 'get_status', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } }] } });
@@ -69,12 +70,25 @@ function legacyServer() {
 }
 
 describe('decision 1: MCP tool calls', () => {
-  it('the default probe sends no tools/call', async () => {
-    const methods = legacyServer();
+  it('the default (canary-only) sends only the unknown-tool canary, never a real tool', async () => {
+    const calls: string[] = [];
+    const methods = legacyServer((name) => calls.push(name));
     const live = await probeMcpServer('https://acme.dev/mcp');
-    expect(methods).not.toContain('tools/call');
+    expect(methods.filter((m) => m === 'tools/call')).toHaveLength(1);
+    expect(calls).toEqual(['__glintbase_canary_invalid_tool_probe__']);
+    expect(calls).not.toContain('get_status');
     expect(live.toolCallsAllowed).toBe(false);
+    expect(live.canaryAllowed).toBe(true);
+    expect(live.inChannelErrorsVerified).toBe(true);
     expect(live.safeCallTool).toBeUndefined();
+  });
+
+  it('canary-only scores mcp-error-reporting and skips mcp-honest-schemas', async () => {
+    legacyServer();
+    const c = byId((await probeUsability('https://acme.dev', { kind: 'product' })).checks);
+    expect(c.get('mcp-error-reporting')).toMatchObject({ status: 'pass' });
+    expect(c.get('mcp-honest-schemas')).toMatchObject({ status: 'skip' });
+    expect(c.get('mcp-honest-schemas')!.message).toMatch(/never calls a real tool/);
   });
 
   it('readonly-tools (ARS 3.3 behaviour) calls the read-only tool and the canary', async () => {
@@ -96,6 +110,7 @@ describe('decision 1: MCP tool calls', () => {
     expect(c.get('mcp-error-reporting')).toMatchObject({ status: 'skip', earnedPoints: 0 });
     expect(c.get('mcp-honest-schemas')).toMatchObject({ status: 'skip' });
     expect(c.get('mcp-error-reporting')!.message).toMatch(/protocol-only/);
+    expect(c.get('mcp-honest-schemas')!.message).toMatch(/never calls a real tool/);
     expect(c.get('mcp-tools-listing')!.status).toBe('pass');
   });
 });
