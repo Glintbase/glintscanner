@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { deriveCompanySlug, deriveCompany } from './scanner/shared/url';
+import { isCurrentArsVersion } from './scanner/version';
 
 export const SUPABASE_PAGE_SIZE = 1000;
 /** Hard stop so a runaway table never turns one page view into hundreds of requests. */
@@ -87,4 +88,37 @@ export function dedupeLatestBySlug(rows: LeaderboardScanRow[]): LeaderboardEntry
     bySlug.set(slug, { ...row, slug, company: deriveCompany(row.url) });
   }
   return Array.from(bySlug.values());
+}
+
+export interface RankedLeaderboardEntry {
+  rank: number;
+  company: string;
+  slug: string;
+  url: string;
+  score: number;
+  id: string | null;
+  scoreVersion: string | null;
+}
+
+/**
+ * The public ranking shown on /leaderboard (and /leaderboard.md): only scores from the current
+ * scoring model, since mixing versions ranks incomparable numbers (falls back to all scans until
+ * the first rescan lands), one entry per company slug, highest score first.
+ * Input must be ordered newest first.
+ */
+export function rankLeaderboard(rows: LeaderboardScanRow[] | null | undefined): RankedLeaderboardEntry[] {
+  const all = rows || [];
+  const current = all.filter((row) => isCurrentArsVersion(row.score_version));
+  const ranked = current.length > 0 ? current : all;
+  return dedupeLatestBySlug(ranked)
+    .sort((a, b) => b.score - a.score)
+    .map((item, index) => ({
+      rank: index + 1,
+      company: item.company,
+      slug: item.slug,
+      url: item.url,
+      score: item.score,
+      id: item.id,
+      scoreVersion: item.score_version,
+    }));
 }

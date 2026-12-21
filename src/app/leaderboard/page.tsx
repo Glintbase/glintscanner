@@ -1,11 +1,10 @@
-import { isCurrentArsVersion } from '@/lib/scanner/version';
 import { Search, Trophy } from "lucide-react";
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { SiteNav } from "@/components/layout/SiteNav";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import LeaderboardClient from "./LeaderboardClient";
-import { fetchLeaderboardScanRows, dedupeLatestBySlug } from "@/lib/leaderboardRows";
+import { fetchLeaderboardScanRows, rankLeaderboard } from "@/lib/leaderboardRows";
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -26,22 +25,16 @@ export default async function Leaderboard() {
     // Pages through every row: a single PostgREST response stops at 1000 rows.
     const { data, error } = await fetchLeaderboardScanRows(supabase);
 
-    // Only rank scores from the current scoring model; mixing versions ranks
-    // incomparable numbers. Fall back to all scans until the first rescan lands.
-    const current = (data || []).filter((row) => isCurrentArsVersion(row.score_version));
-    const rows = current.length > 0 ? current : data;
-
-    if (!error && rows && rows.length > 0) {
-      // One entry per company slug (same key as /scan/[slug]); rows are newest first.
-      const sorted = dedupeLatestBySlug(rows).sort((a, b) => b.score - a.score);
-
-      leaderboardData = sorted.map((item, index) => ({
-        rank: index + 1,
-        company: item.company,
-        slug: item.slug,
-        url: item.url,
-        score: item.score,
-        id: item.id,
+    // Current-model scores only, one entry per company slug (same key as /scan/[slug]).
+    // /leaderboard.md ranks with the same function.
+    if (!error) {
+      leaderboardData = rankLeaderboard(data).map(({ rank, company, slug, url, score, id }) => ({
+        rank,
+        company,
+        slug,
+        url,
+        score,
+        id,
       }));
     }
   } catch (err) {
