@@ -537,7 +537,7 @@ export function McpGateway() {
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white">9 Bundled Agent Skills</h2>
             <p className="text-sm text-white/55 mt-1">
-              Registered as native <code className="font-mono text-white/70">skill://glintbase/*</code> resources and optimization prompts. The local CLI server (v4) currently serves 7: <code className="font-mono text-white/70">token-tax-and-schema-optimizer</code> and <code className="font-mono text-white/70">flight-simulator-replay</code> are being revised.
+              Registered as native <code className="font-mono text-white/70">skill://glintbase/*</code> resources and optimization prompts. Both the hosted endpoint and the local CLI server serve all nine.
             </p>
           </div>
 
