@@ -6,15 +6,16 @@
  * Final Score = min(100, round((S_base_earned + S_bonus_earned) / (D_archetype_base + S_bonus_earned) * 100))
  */
 
-import { classifyArchetype, ArchetypeProfile, ArchetypeInput } from '../archetype';
+import { classifyArchetype, normalizeArchetypeOverride, ArchetypeProfile, ArchetypeInput } from '../archetype';
 import { probeDiscovery, DiscoveryProbeResult } from './discovery';
 import { probeAccess, AccessProbeResult } from './access';
 import { probeUsability, UsabilityProbeResult } from './usability';
 import { probePayments, PaymentsProbeResult } from './payments';
 import { getArsGrade } from '../../shared/scoreBand';
-import { getAllChecks, getCheckById, getChecksForLayer } from './registry';
+import { getAllChecks, getCheckById, getChecksForLayer, getRestoredChecks } from './registry';
 import { ARS_SCORE_VERSION } from '../../version';
 import { measurementFor } from './measurement';
+import { compareSignals, parseSignalValues, robotsSignalsForAnyAgent } from '../contentSignal';
 import type {
   Ars3Scorecard,
   ScanEvidenceSummary,
@@ -170,6 +171,56 @@ export function robotsEdgeConsistency(discovery: DiscoveryProbeResult, access: A
   };
 }
 
+/**
+ * Does the site state one AI-use policy? (ARS 3.4 S1, E1.) Compares the robots.txt
+ * `Content-Signal` for any agent (`User-agent: *`) with the `Content-Signal` header on the HTML
+ * response and on the `Accept: text/markdown` response. Reported, 0 points: a header may be a
+ * CDN default the site never chose, and no AI company is known to honour either.
+ */
+export function contentSignalConsistency(discovery: DiscoveryProbeResult, access: AccessProbeResult): CheckResult {
+  const base = { checkId: 'content-signal-consistency', earnedPoints: 0, maxPoints: 0, isBonus: true };
+  const headers = access.contentSignalHeaders;
+  const htmlObserved = !access.homepageBlocked && access.targetReachable !== false && access.homepageStatus !== undefined;
+  if (!htmlObserved) {
+    return { ...base, status: 'skip', message: 'Not observed: the homepage response was not available' };
+  }
+  const groups = discovery.robotsPolicy.contentSignals || [];
+  const robots = robotsSignalsForAnyAgent(groups);
+  const surfaces = [
+    { name: 'robots.txt', values: robots },
+    { name: 'HTML header', values: parseSignalValues(headers?.html) },
+    { name: 'Markdown header', values: parseSignalValues(headers?.markdown) },
+  ];
+  const { verdict, conflicts } = compareSignals(surfaces);
+  const evidence = {
+    verdict,
+    robots: robots ?? null,
+    robotsGroups: groups.length,
+    htmlHeader: headers?.html ?? null,
+    markdownHeader: headers?.markdown ?? null,
+    markdownServed: Boolean(headers?.markdownServed),
+    conflicts,
+  };
+  const named = groups.filter((g) => !g.userAgents.includes('*')).length;
+  switch (verdict) {
+    case 'conflict':
+      return { ...base, status: 'warn', message: `Content-Signal values disagree: ${conflicts.slice(0, 2).join('; ')}`, evidence };
+    case 'agree':
+      return { ...base, status: 'pass', message: 'robots.txt and the response headers give the same Content-Signal values', evidence };
+    case 'header-only':
+      return { ...base, status: 'pass', message: `Content-Signal only in response headers (${[headers?.html && 'HTML', headers?.markdown && 'Markdown'].filter(Boolean).join(' and ')}); no conflict`, evidence };
+    case 'robots-only':
+      return { ...base, status: 'pass', message: 'Content-Signal only in robots.txt; responses send no conflicting header', evidence };
+    default:
+      return {
+        ...base,
+        status: 'na',
+        message: named ? `Content-Signal only for named user agents in robots.txt (${named} group(s)); nothing to compare` : 'No Content-Signal in robots.txt or response headers',
+        evidence,
+      };
+  }
+}
+
 export async function runArs3ProbesDetailed(
   url: string,
   options: RunProbesOptions = {}
@@ -182,13 +233,13 @@ export async function runArs3ProbesDetailed(
 }> {
   const spec = options.spec || 'ars';
   const kind = options.kind || 'auto';
-
-  // 1. Determine site archetype & base denominator
-  const archetype = classifyArchetype({
-    url,
-    kindOverride: kind,
-    ...options.archetypeInput,
-  });
+  // 1. Determine site archetype & base denominator. Callers usually pass only the URL; when the URL
+  // gives no signal (the devtool default), the archetype is refined from the homepage once the access
+  // probe has fetched it (ARS 3.4). Before 3.4 every bare-domain scan stayed on the default.
+  const archetypeInput: ArchetypeInput = { url, kindOverride: kind, ...options.archetypeInput };
+  let archetype = classifyArchetype(archetypeInput);
+  const refineFromHomepage =
+    normalizeArchetypeOverride(archetypeInput.kindOverride) === 'auto' && !archetypeInput.html && !archetypeInput.text && Boolean(archetype.defaulted);
 
   // Helpers for layer score calculation
   const computeLayerBase = (checks: CheckResult[], maxLayerWeight: number) => {
@@ -238,18 +289,25 @@ export async function runArs3ProbesDetailed(
   };
 
   // 2. Execute 4 Layer probes in parallel with real-time layer callbacks
-  const discoveryPromise = probeDiscovery(url, baseLocalContext).then((d) => alignWithRegistry(d, baseLocalContext.isLocalCodebase)).then((d) => {
-    const l1Base = computeLayerBase(d.checks, archetype.layerWeights.discovery);
-    const s = makeLayerSummary('discovery', 'Layer 1: Discovery', l1Base, d.checks, archetype.layerWeights.discovery);
-    options.onLayerComplete?.('discovery', s);
-    return d;
-  });
-
   const accessPromise = probeAccess(url, baseLocalContext).then((a) => alignWithRegistry(a, baseLocalContext.isLocalCodebase)).then((a) => {
+    if (refineFromHomepage && a.homepageSignals) {
+      archetype = classifyArchetype({ ...archetypeInput, ...a.homepageSignals });
+    }
     const l2Base = computeLayerBase(a.checks, archetype.layerWeights.access);
     const s = makeLayerSummary('access', 'Layer 2: Access & Understanding', l2Base, a.checks, archetype.layerWeights.access);
     options.onLayerComplete?.('access', s);
     return a;
+  });
+
+  // Discovery runs in parallel; its layer summary waits for the archetype refined above.
+  const discoveryPromise = Promise.all([
+    probeDiscovery(url, baseLocalContext).then((d) => alignWithRegistry(d, baseLocalContext.isLocalCodebase)),
+    accessPromise.catch(() => undefined),
+  ]).then(([d]) => {
+    const l1Base = computeLayerBase(d.checks, archetype.layerWeights.discovery);
+    const s = makeLayerSummary('discovery', 'Layer 1: Discovery', l1Base, d.checks, archetype.layerWeights.discovery);
+    options.onLayerComplete?.('discovery', s);
+    return d;
   });
 
   const usabilityPromise = accessPromise.then(async (a) => {
@@ -267,7 +325,8 @@ export async function runArs3ProbesDetailed(
     return u;
   });
 
-  const paymentsPromise = probePayments(url, archetype.archetype, baseLocalContext).then((p) => {
+  // Payments reads the access probe's OpenAPI document for MPP discovery (x-payment-info).
+  const paymentsPromise = accessPromise.then((a) => probePayments(url, archetype.archetype, { ...baseLocalContext, openApiSpec: a.openapi?.spec })).then((p) => {
     // Payments keeps its own OR-scoring, so only the measurement kind is set here.
     for (const c of p.checks) c.measurement = measurementFor(c.checkId);
     const l4Base = p.isApplicable ? p.score : 0;
@@ -288,6 +347,25 @@ export async function runArs3ProbesDetailed(
   const edgeCheck = robotsEdgeConsistency(discovery, access);
   edgeCheck.measurement = measurementFor(edgeCheck.checkId);
   access.checks.push(edgeCheck);
+
+  // One AI-use policy across robots.txt and response headers (reported, 0 pts; ARS 3.4 S1).
+  const signalCheck = contentSignalConsistency(discovery, access);
+  signalCheck.measurement = measurementFor(signalCheck.checkId);
+  access.checks.push(signalCheck);
+
+  // Checks removed in ARS 3.4 that release decision 4 keeps: reported as never measured, as in 3.3.
+  const layerChecks = { discovery: discovery.checks, access: access.checks, usability: usability.checks, payments: payments.checks };
+  for (const def of getRestoredChecks()) {
+    layerChecks[def.layer].push({
+      checkId: def.id,
+      status: 'na',
+      earnedPoints: 0,
+      maxPoints: def.points,
+      isBonus: def.isBonus,
+      measurement: measurementFor(def.id),
+      message: 'Not probed: the scanner cannot measure this check (excluded from the score)',
+    });
+  }
 
   // 3. Aggregate all checks
   const allResults: CheckResult[] = [
@@ -493,6 +571,7 @@ export async function runArs2Probes(
           checks: scorecard.layers.access.checks,
           details: access.details,
           markdownNegotiation: access.markdownNegotiation,
+          contentSignalHeaders: access.contentSignalHeaders,
           antiSpa404: access.antiSpa404,
           zeroJsReadability: access.zeroJsReadability,
           openapi,

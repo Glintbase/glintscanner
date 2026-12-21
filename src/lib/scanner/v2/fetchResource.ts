@@ -6,6 +6,8 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { validateScanUrl } from './urlPolicy';
+import { SCORING_POLICY } from '../scoringPolicy';
+import { requestSignatureHeaders } from './webBotAuth';
 
 export type FetchStatus =
   | 'ok'
@@ -29,6 +31,8 @@ export interface FetchResourceOptions {
   probeOnly?: boolean;
   /** When true, reads the response body even for HTTP 4xx/5xx status codes instead of discarding it */
   allowErrorBody?: boolean;
+  /** Redirects to follow (default 5). A response that still redirects after that is `failed`. */
+  maxRedirects?: number;
 }
 
 export interface FetchResourceResult {
@@ -43,6 +47,8 @@ export interface FetchResourceResult {
   bytes?: number;
   networkError?: boolean;
   error?: string;
+  /** Redirects followed before the final response. */
+  redirects?: number;
 }
 
 /**
@@ -50,7 +56,8 @@ export interface FetchResourceResult {
  * "compatible" crawler form) and links to the bot page; `browser` is a desktop Chrome string.
  */
 export const SCANNER_USER_AGENTS = {
-  agent: 'Mozilla/5.0 (compatible; GlintbaseScanner/3.5; +https://glintbase.dev/research/bot)',
+  // Version token: SCORING_POLICY.scannerUaVersion (release decision 3).
+  agent: `Mozilla/5.0 (compatible; GlintbaseScanner/${SCORING_POLICY.scannerUaVersion}; +https://glintbase.dev/research/bot)`,
   browser: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
 } as const;
 export type ScannerIdentity = keyof typeof SCANNER_USER_AGENTS;
@@ -205,9 +212,10 @@ export async function fetchResource(
   try {
     let currentUrl = safeUrl;
     let res: Response | null = null;
-    const maxRedirects = 5;
+    const maxRedirects = options.maxRedirects ?? 5;
+    let redirects = 0;
 
-    for (let hop = 0; hop <= maxRedirects; hop++) {
+    for (;;) {
       res = await fetch(currentUrl, {
         method,
         signal: controller.signal,
@@ -216,6 +224,9 @@ export async function fetchResource(
           'User-Agent': currentScannerUserAgent(),
           Accept: '*/*',
           ...options.headers,
+          // S8: Web Bot Auth signature for this hop's host, only for the declared agent identity and
+          // only when SCORING_POLICY.signRequests is on and a key is configured.
+          ...(currentScannerUserAgent() === SCANNER_USER_AGENTS.agent ? requestSignatureHeaders(currentUrl) : {}),
         },
         body: method === 'POST' ? options.body : undefined,
       });
@@ -223,6 +234,10 @@ export async function fetchResource(
       if ([301, 302, 303, 307, 308].includes(res.status)) {
         const location = res.headers.get('location');
         if (!location) break;
+        if (redirects >= maxRedirects) {
+          // Still redirecting after the allowed hops: there is no resource here (a 3xx used to count as ok).
+          return { ok: false, status: 'failed', httpStatus: res.status, url: safeUrl, finalUrl: currentUrl, redirects, error: `More than ${maxRedirects} redirect(s)` };
+        }
         let nextUrl: string;
         try {
           nextUrl = new URL(location, currentUrl).toString();
@@ -234,6 +249,7 @@ export async function fetchResource(
           return { ok: false, status: 'blocked', url: nextUrl };
         }
         currentUrl = nextPolicy.url;
+        redirects++;
         continue;
       }
       break;
@@ -267,6 +283,7 @@ export async function fetchResource(
         headers,
         url: safeUrl,
         finalUrl: currentUrl,
+        redirects,
       };
     }
 
@@ -279,6 +296,7 @@ export async function fetchResource(
         headers,
         url: safeUrl,
         finalUrl: currentUrl,
+        redirects,
       };
     }
 
@@ -293,6 +311,7 @@ export async function fetchResource(
         headers,
         url: safeUrl,
         finalUrl: currentUrl,
+        redirects,
         body: sseBody,
         bytes: sseBody.length,
       };
@@ -308,6 +327,7 @@ export async function fetchResource(
         headers,
         url: safeUrl,
         finalUrl: currentUrl,
+        redirects,
         bytes: bodyBytes,
       };
     }
@@ -320,6 +340,7 @@ export async function fetchResource(
         headers,
         url: safeUrl,
         finalUrl: currentUrl,
+        redirects,
         body: text,
         bytes: text.length,
       };
@@ -333,6 +354,7 @@ export async function fetchResource(
         headers,
         url: safeUrl,
         finalUrl: currentUrl,
+        redirects,
         body: text,
         bytes: 0,
       };
@@ -346,6 +368,7 @@ export async function fetchResource(
         headers,
         url: safeUrl,
         finalUrl: currentUrl,
+        redirects,
         body: text.slice(0, 500),
         bytes: text.length,
       };
@@ -358,6 +381,7 @@ export async function fetchResource(
       headers,
       url: safeUrl,
       finalUrl: currentUrl,
+      redirects,
       body: text,
       bytes: text.length,
     };

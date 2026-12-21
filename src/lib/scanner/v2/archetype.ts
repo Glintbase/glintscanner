@@ -30,6 +30,8 @@ export interface ArchetypeProfile {
   baseDenominator: number;
   totalDenominator: number;
   excludedLayers: Array<{ layer: string; reason: string }>;
+  /** No signal matched; the archetype is the devtool default. */
+  defaulted?: boolean;
 }
 
 export type CanonicalArchetype = 'api_devtool' | 'docs_kb' | 'ecommerce' | 'content_media';
@@ -66,6 +68,10 @@ export interface ArchetypeInput {
   surfaces?: Array<{ type: string; found: boolean; url?: string }>;
   title?: string;
   metaDescription?: string;
+  /** Visible homepage text (preferred over `html`, whose first 8 KB is often scripts). */
+  text?: string;
+  /** Storefront platform detected from store assets or schema.org Product offers. */
+  commercePlatform?: string;
 }
 
 const ARS3_BASE_WEIGHTS: Record<'api_devtool' | 'docs_kb' | 'ecommerce' | 'content_media', LayerWeightConfig> = {
@@ -129,7 +135,13 @@ export function classifyArchetype(input: ArchetypeInput): ArchetypeProfile {
   };
 
   const lowerUrl = input.url.toLowerCase();
-  const text = `${input.title || ''} ${input.metaDescription || ''} ${(input.html || '').slice(0, 8000)}`.toLowerCase();
+  const text = `${input.title || ''} ${input.metaDescription || ''} ${input.text !== undefined ? input.text.slice(0, 20000) : (input.html || '').slice(0, 8000)}`.toLowerCase();
+
+  // 0. A storefront platform's store assets (or Product offers in JSON-LD) are the strongest signal.
+  if (input.commercePlatform) {
+    scores.ecommerce.score += 80;
+    scores.ecommerce.reasons.push(`Storefront detected (${input.commercePlatform})`);
+  }
 
   // 1. Surface indicators
   if (input.surfaces) {
@@ -178,7 +190,9 @@ export function classifyArchetype(input: ArchetypeInput): ArchetypeProfile {
     scores.ecommerce.score += commerceMatches.length * 15;
     scores.ecommerce.reasons.push(`Found commerce keywords: ${commerceMatches.slice(0, 3).join(', ')}`);
   }
-  if (/(\$|€|£|¥)\s*\d+(\.\d{2})?/.test(text) && (text.includes('cart') || text.includes('order'))) {
+  // Prices next to cart wording. "order" alone matched SaaS pricing pages ("in order to"), so it no
+  // longer counts (ARS 3.4).
+  if (/(\$|€|£|¥)\s*\d+(\.\d{2})?/.test(text) && /\b(add to cart|add to bag|your cart|view cart|shopping cart|cart total)\b/.test(text)) {
     scores.ecommerce.score += 25;
     scores.ecommerce.reasons.push('Detected product price tags with cart/order context');
   }
@@ -260,6 +274,7 @@ export function classifyArchetype(input: ArchetypeInput): ArchetypeProfile {
     label: labels[topArchetype],
     description: descriptions[topArchetype],
     confidence: Math.min(1.0, Math.max(0.6, (highestScore + 20) / 100)),
+    defaulted: highestScore <= 0,
     reasons: scores[topArchetype].reasons,
     activeLayers,
     layerWeights: weights,
