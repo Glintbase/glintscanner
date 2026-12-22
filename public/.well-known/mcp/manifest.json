@@ -1,8 +1,8 @@
 {
   "name": "glintbase",
-  "displayName": "Glintbase ARS 3.3",
-  "description": "Open ARS 3.3 Agent-Readiness MCP Server",
-  "version": "3.3.0",
+  "displayName": "Glintbase ARS 3.4",
+  "description": "Open ARS 3.4 Agent-Readiness MCP Server",
+  "version": "3.6.0",
   "icon": "https://scan.glintbase.dev/favicon.ico",
   "homepage": "https://glintbase.dev",
   "endpoint": "https://scan.glintbase.dev/api/mcp",

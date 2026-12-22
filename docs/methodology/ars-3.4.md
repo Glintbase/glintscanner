@@ -26,7 +26,7 @@ Every check ends in one of five states:
 - No partial credit: `warn` earns 0.
 - Absent surfaces are penalised once, by their existence check (`mcp-server-manifest`, `openapi-spec`, ...). Quality checks for an absent surface are `na`.
 - Exception: `llms.txt` is optional. Its absence costs nothing; when present it must be valid and its links must resolve (see Access).
-- **New in 3.4:** every check in the registry can now return `pass`. A check that the scanner could never measure was removed instead of being carried as a permanent `na` (see [The notProbed audit](#the-notprobed-audit-s7)).
+- **New in 3.4:** each check the scanner could never measure was either given a real probe or removed instead of being carried as a permanent `na`. One registered check, `mcp-honest-schemas`, is never measured on purpose, because it would need a real tool call on someone else's MCP server; it never counts for or against a site (see [The notProbed audit](#the-notprobed-audit-s7)).
 
 ## Registry
 

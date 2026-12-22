@@ -417,7 +417,7 @@ export default function Home() {
                 <div className="mt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 font-mono text-[10px]">
                   <span className="text-white/35 flex items-center gap-1.5 text-left">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#FF3300]" />
-                    ARS 3.0 Platform Auto-Detection & Dynamic Denominator
+                    ARS 3.4 Platform Auto-Detection & Dynamic Denominator
                   </span>
                   <Link
                     href="/race"
@@ -504,11 +504,11 @@ export default function Home() {
 
               </div>
 
-              {/* ─── ARS 3.0 Standard Walkthrough & Capabilities ─────────────────── */}
+              {/* ─── ARS 3.4 Standard Walkthrough & Capabilities ─────────────────── */}
               <div className="mt-24 pt-16 border-t border-white/5 w-full text-left space-y-12">
                 <div className="text-center space-y-4 max-w-xl mx-auto">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-[#FF3300]/20 bg-[#FF3300]/[0.02] text-[9px] font-mono text-[#FF3300] uppercase tracking-widest">
-                    ARS 3.0 Architecture
+                    ARS 3.4 Architecture
                   </div>
                   <h2 className="text-3xl font-black uppercase tracking-tight text-white font-mono">
                     Sub-5s Machine Readiness Standard
@@ -688,7 +688,7 @@ export default function Home() {
           </motion.div>
         )}
 
-        {/* ── ARS 3.0 Live HUD ─────────────────────────────── */}
+        {/* ── ARS 3.4 Live HUD ─────────────────────────────── */}
         {(isScanning || Boolean(errorMsg) || (logs.length > 0 && (!scanComplete || (Array.isArray(checks) ? checks.length === 0 : (checks?.surfaces?.length ?? 0) === 0)))) && (
           <motion.div
             initial={{ opacity: 0, y: 16 }}

@@ -47,7 +47,7 @@ Cursor (`~/.cursor/mcp.json`), Windsurf (`~/.codeium/windsurf/mcp_config.json`) 
 
 Available natively in your agent client as MCP Prompts (`optimize-<skill>`) and MCP Resources (`skill://glintbase/<name>`):
 
-1. **`glintbase-agent-readiness`**: Master ARS 3.0 framework across all 6 pillars (Discovery, Access, Usability, Semantic, Architecture, Safety).
+1. **`glintbase-agent-readiness`**: Master ARS 3.4 framework across the 4 layers (Discovery, Access & Understanding, Usability & Interoperability, Payments) and 124 registered checks.
 2. **`living-artifacts-architect`**: Specifications and recipes for high-density `/llms.txt` and `/.well-known/ard.json`.
 3. **`agent-auth-handbook`**: Machine-to-machine authentication standards (WorkOS `auth.md`, OAuth 2.1, Bearer scopes).
 4. **`streamable-mcp-builder`**: Streamable HTTP MCP server architecture for Next.js and Express.

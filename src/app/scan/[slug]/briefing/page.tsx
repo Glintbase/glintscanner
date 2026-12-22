@@ -36,7 +36,7 @@ export async function generateMetadata({
   }
   return {
     title: `Executive report · ${domain} | Glintbase`,
-    description: `Executive AI Agent Readiness Audit and Benchmark for ${domain} (ARS 3.0 Standard).`,
+    description: `Executive AI Agent Readiness Audit and Benchmark for ${domain} (ARS 3.4 Standard).`,
   };
 }
 
@@ -507,7 +507,7 @@ export default async function ExecutiveBriefingPage({
         </Link>
         <div className="flex items-center gap-3">
           <span className="text-xs font-mono text-stone-500 hidden sm:inline">
-            A4 Executive Briefing · ARS 3.0 Standard
+            A4 Executive Briefing · ARS 3.4 Standard
           </span>
           <BriefingPrintButton url={targetUrl} score={score} companySlug={params.slug} />
         </div>
@@ -528,7 +528,7 @@ export default async function ExecutiveBriefingPage({
                     G
                   </div>
                   <span className="text-[10px] font-mono tracking-[0.2em] uppercase text-stone-500 font-bold">
-                    EXECUTIVE AUDIT REPORT · ARS 3.0 STANDARD
+                    EXECUTIVE AUDIT REPORT · ARS 3.4 STANDARD
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-bold">
@@ -555,7 +555,7 @@ export default async function ExecutiveBriefingPage({
             <div className="space-y-2 text-stone-700 leading-relaxed font-sans text-xs sm:text-sm">
               <p>
                 This executive briefing evaluates the machine-readability, automated access, and
-                tool execution readiness of <strong>{domain}</strong> under the <strong>ARS 3.3
+                tool execution readiness of <strong>{domain}</strong> under the <strong>ARS 3.4
                 Standard</strong>. Using open-protocol probes across four architectural
                 layers, Glintbase measures how effectively AI agents (such as Claude Code, Cursor,
                 ChatGPT Sites, and LangChain agents) can discover, authenticate, and execute actions
@@ -672,7 +672,7 @@ export default async function ExecutiveBriefingPage({
             {/* Running Header */}
             <div className="border-b border-stone-100 pb-2 flex items-center justify-between text-[9px] font-mono text-stone-400 uppercase">
               <span>{currentDateTimeFormatted}</span>
-              <span>Executive report · {domain} | Glintbase ARS 3.0</span>
+              <span>Executive report · {domain} | Glintbase ARS 3.4</span>
             </div>
 
             {/* Section 01: Agent Interaction Trajectory */}
@@ -720,7 +720,7 @@ export default async function ExecutiveBriefingPage({
             {/* Running Header */}
             <div className="border-b border-stone-100 pb-2 flex items-center justify-between text-[9px] font-mono text-stone-400 uppercase">
               <span>{currentDateTimeFormatted}</span>
-              <span>Executive report · {domain} | Glintbase ARS 3.0</span>
+              <span>Executive report · {domain} | Glintbase ARS 3.4</span>
             </div>
 
             {/* Section 03: Market Position & Peer Benchmark */}
@@ -733,7 +733,7 @@ export default async function ExecutiveBriefingPage({
               </h2>
               <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
                 With a score of <strong>{score}/100</strong>, {domain} sits at the <strong>{percentile}th percentile</strong> of
-                technology organizations audited under the ARS 3.0 framework. The following table highlights
+                technology organizations audited under the ARS 3.4 framework. The following table highlights
                 the closest platform peers in your scoring band.
               </p>
 
@@ -743,7 +743,7 @@ export default async function ExecutiveBriefingPage({
               {/* Peer Benchmark Table */}
               <div className="border border-stone-200 rounded-lg overflow-hidden bg-white mt-3">
                 <div className="bg-stone-50/75 px-4 py-2 border-b border-stone-200 text-[10px] font-mono font-bold uppercase text-stone-500">
-                  CLOSEST PEER PLATFORMS (ARS 3.0 COHORT)
+                  CLOSEST PEER PLATFORMS (ARS 3.4 COHORT)
                 </div>
                 <table className="w-full text-left text-xs font-sans">
                   <thead>
@@ -842,7 +842,7 @@ export default async function ExecutiveBriefingPage({
             {/* Running Header */}
             <div className="border-b border-stone-100 pb-2 flex items-center justify-between text-[9px] font-mono text-stone-400 uppercase">
               <span>{currentDateTimeFormatted}</span>
-              <span>Executive report · {domain} | Glintbase ARS 3.0</span>
+              <span>Executive report · {domain} | Glintbase ARS 3.4</span>
             </div>
 
             {/* Section 05: The Risks */}
@@ -916,7 +916,7 @@ export default async function ExecutiveBriefingPage({
             {/* Running Header */}
             <div className="border-b border-stone-100 pb-2 flex items-center justify-between text-[9px] font-mono text-stone-400 uppercase">
               <span>{currentDateTimeFormatted}</span>
-              <span>Executive report · {domain} | Glintbase ARS 3.0</span>
+              <span>Executive report · {domain} | Glintbase ARS 3.4</span>
             </div>
 
             {/* Section 06: Prioritized Remediation Roadmap */}
@@ -993,13 +993,13 @@ export default async function ExecutiveBriefingPage({
                 07 / METHODOLOGY & AUDIT GOVERNANCE
               </div>
               <p className="leading-relaxed">
-                The Glintbase Agent Readiness Score (ARS 3.0) is an open industry audit methodology
+                The Glintbase Agent Readiness Score (ARS 3.4) is an open industry audit methodology
                 calibrated against live LLM execution engines (including Claude 3.7 Sonnet, OpenAI o3,
                 and Gemini 2.5 Flash). Probes are executed deterministically against declared endpoints.
                 Dynamic denominators prevent archetype bias by excluding non-applicable protocol layers.
               </p>
               <div className="flex items-center justify-between pt-1 text-[10px] font-mono text-stone-400">
-                <span>Verification Engine: Glintbase ARS v3.0.0</span>
+                <span>Verification Engine: Glintbase ars-3.4.0</span>
                 <span>Automated CI/CD Remediation: glintbase.dev/docs/ci</span>
               </div>
             </div>

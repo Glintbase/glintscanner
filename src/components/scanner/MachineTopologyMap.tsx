@@ -161,7 +161,7 @@ export default function MachineTopologyMap({
         <div>
           <div className="flex items-center gap-2">
             <span className="text-[10px] uppercase tracking-[0.25em] text-[#FF3300] font-bold">
-              ARS 3.0 Machine Topology Map
+              ARS 3.4 Machine Topology Map
             </span>
             <span className="px-2 py-0.5 rounded text-[9px] bg-white/5 border border-white/10 text-white/50">
               Sub-5s Discovered Surfaces

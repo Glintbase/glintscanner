@@ -161,7 +161,7 @@ function buildMachineTopology(
 }
 
 /**
- * Builds deterministic trajectory telemetry traces directly from ARS 3.0 probe findings.
+ * Builds deterministic trajectory telemetry traces directly from ARS 3.4 probe findings.
  */
 function buildProbeJourneys(
   surfaces: DiscoveredSurface[],
@@ -317,7 +317,7 @@ function buildProbeJourneys(
 }
 
 /**
- * Formulates ARS 3.0 4-layer dimensions for reporting.
+ * Formulates ARS 3.4 4-layer dimensions for reporting.
  */
 function buildArs3Dimensions(scorecard: Ars3Scorecard): ScoreDimension[] {
   const l = scorecard.layers;
@@ -354,7 +354,7 @@ function buildArs3Dimensions(scorecard: Ars3Scorecard): ScoreDimension[] {
 }
 
 /**
- * Run a full agent-readiness scan against a public URL (ARS 3.0 Standard).
+ * Run a full agent-readiness scan against a public URL (ARS 3.4 Standard).
  * Sub-5 second parallel execution. Completely free of slow Puppeteer crawling.
  * Throws on invalid URL / SSRF / unreachable targets.
  */
@@ -420,10 +420,10 @@ export async function runScan(
     type: 'progress',
     check: 'probes',
     status: 'running',
-    message: 'Executing ARS 3.3 probe suite & surface discovery...',
+    message: 'Executing ARS 3.4 probe suite & surface discovery...',
   });
 
-  // Parallel execution of surface discovery & ARS 3.0 4-layer probe suite with real-time layer streaming
+  // Parallel execution of surface discovery & ARS 3.4 4-layer probe suite with real-time layer streaming
   // Cap discovery; clear the timer so it doesn't keep the process (CLI) alive. The probes run in
   // parallel and usually take longer, so a short cap only throws away discovery results.
   let discoveryTimer: ReturnType<typeof setTimeout> | undefined;

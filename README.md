@@ -15,7 +15,7 @@
 [![Glama](https://glama.ai/mcp/servers/Glintbase/glintscanner/badges/score.svg)](https://glama.ai/mcp/servers/Glintbase/glintscanner)
 [![Next.js](https://img.shields.io/badge/Next.js-14-black.svg)](https://nextjs.org)
 
-Analyze whether AI coding agents (Cursor, Claude Code, Copilot, …) can discover, parse, and complete integration journeys against your docs ecosystem — then get a versioned **Agent Readiness Score (ARS 3.0)** and watch real agents attempt a task on your site in the **Live Agent Race**.
+Analyze whether AI coding agents (Cursor, Claude Code, Copilot, …) can discover, parse, and complete integration journeys against your docs ecosystem — then get a versioned **Agent Readiness Score (ARS 3.4)** and watch real agents attempt a task on your site in the **Live Agent Race**.
 
 - **Hosted:** [scan.glintbase.dev](https://scan.glintbase.dev)  
 - **Live Agent Race:** [scan.glintbase.dev/race](https://scan.glintbase.dev/race) · **Navigation probe:** [scan.glintbase.dev/simulate](https://scan.glintbase.dev/simulate)

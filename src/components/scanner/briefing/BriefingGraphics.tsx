@@ -105,7 +105,7 @@ export function LayerSpectrumGraphic({ layers }: { layers: LayerMetric[] }) {
     <div className="w-full border border-stone-200 rounded-lg p-5 bg-white space-y-4">
       <div className="flex items-center justify-between border-b border-stone-100 pb-2">
         <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">
-          ARS 3.0 ARCHITECTURAL LAYER DECOMPOSITION
+          ARS 3.4 ARCHITECTURAL LAYER DECOMPOSITION
         </span>
         <div className="flex items-center gap-4 text-[10px] font-mono text-stone-500">
           <span className="flex items-center gap-1.5">

@@ -129,15 +129,15 @@ const TOOLS_CATALOG: ToolDefinition[] = [
     name: "glintbase_audit",
     category: "audit",
     badge: "Pillar Audit",
-    summary: "Complete ARS 3.0 audit across 6 pillars",
-    description: "Evaluates Discovery, Access, Usability, Semantic, Architecture, and Safety with dynamic denominator scoring.",
+    summary: "Complete ARS 3.4 audit across 4 layers",
+    description: "Evaluates Discovery, Access, Usability and Payments; checks that cannot be verified are skipped and excluded from the score.",
     outputFormat: "Structured JSON",
   },
   {
     name: "glintbase_get_score",
     category: "audit",
     badge: "< 200 Tokens",
-    summary: "Ultra-compact ARS 3.0 scorecard",
+    summary: "Ultra-compact ARS 3.4 scorecard",
     description: "Returns letter grade, score (0-100), and gate status without burning the agent's context window.",
     outputFormat: "Compact Score Card",
   },
@@ -258,9 +258,9 @@ const TOOLS_CATALOG: ToolDefinition[] = [
 const BUNDLED_SKILLS = [
   {
     name: "glintbase-agent-readiness",
-    title: "Glintbase Agent Readiness (ARS 3.0)",
+    title: "Glintbase Agent Readiness (ARS 3.4)",
     uri: "skill://glintbase/glintbase-agent-readiness",
-    desc: "The master ARS 3.0 specification covering 6 pillars, dynamic denominator scoring, and automated drift prevention.",
+    desc: "The master ARS 3.4 specification covering 4 layers (Discovery, Access, Usability, Payments) and 124 registered checks, with evidence-only scoring.",
   },
   {
     name: "living-artifacts-architect",

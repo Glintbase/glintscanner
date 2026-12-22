@@ -11,7 +11,7 @@ export function GET() {
     title: 'Glintbase Agent Readiness',
     version: GLINTBASE_VERSION,
     description:
-      'Hosted, zero-auth MCP server for Glintbase: Agent Readiness Score (ARS 3.3) audits, compact scores, surface discovery, agent journey simulations and skill playbooks.',
+      'Hosted, zero-auth MCP server for Glintbase: Agent Readiness Score (ARS 3.4) audits, compact scores, surface discovery, agent journey simulations and skill playbooks.',
     websiteUrl: 'https://scan.glintbase.dev',
     repository: { url: 'https://github.com/Glintbase/glintscanner', source: 'github' },
     icons: [{ src: 'https://glintbase.dev/icon-512.png', mimeType: 'image/png', sizes: ['512x512'] }],

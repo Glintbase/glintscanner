@@ -89,7 +89,7 @@ export function formatScanMarkdown(result: ScanResult): string {
   lines.push(`## Methodology`);
   lines.push('');
   lines.push(
-    `See [ARS 1.0 methodology](../docs/methodology/ars-1.0.md) — deterministic, versioned scoring.`
+    `See [ARS 3.4 methodology](https://glintbase.dev/methodology) — deterministic, versioned scoring.`
   );
   lines.push('');
   lines.push(`---`);

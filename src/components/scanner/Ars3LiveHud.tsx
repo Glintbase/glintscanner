@@ -222,7 +222,7 @@ export default function Ars3LiveHud({
             </div>
             <div>
               <div className="text-[10px] text-white/40 uppercase tracking-[0.25em] font-bold">
-                ARS 3.0 Live Probe HUD
+                ARS 3.4 Live Probe HUD
               </div>
               <div className="text-sm sm:text-base font-bold text-white tracking-tight truncate max-w-md">
                 {url || 'Target Ecosystem'}

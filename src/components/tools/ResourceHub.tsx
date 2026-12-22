@@ -25,7 +25,7 @@ interface Resource {
 const RESOURCES: Resource[] = [
   {
     id: "mcp",
-    name: "MCP Server (ARS 3.0)",
+    name: "MCP Server (ARS 3.4)",
     icon: <Boxes size={22} />,
     accent: "#FF3300",
     bestFor: "In-editor & Remote Agents",
@@ -58,7 +58,7 @@ const RESOURCES: Resource[] = [
     accent: "#22D3EE",
     bestFor: "Terminal, CI/CD & Local Repos",
     pitch:
-      "Full ARS 3.0 codebase auditor, multi-agent flight simulator, and zero-drift GitHub Actions CI shields for your terminal.",
+      "Full ARS 3.4 codebase auditor, multi-agent flight simulator, and zero-drift GitHub Actions CI shields for your terminal.",
     commands: [
       {
         label: "Full Codebase / URL Audit",
@@ -160,7 +160,7 @@ export function ResourceHub() {
       >
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#FF3300]/30 bg-[#FF3300]/[0.08] text-[#FF3300] text-xs font-mono mb-4 shadow-[0_0_24px_rgba(255,51,0,0.2)]">
           <Terminal size={14} />
-          <span>DEVELOPER TOOLS SUITE • ARS 3.0</span>
+          <span>DEVELOPER TOOLS SUITE • ARS 3.4</span>
         </div>
         <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white mb-4">
           Ship Agent-Ready <span className="text-[#FF3300]">APIs & Documentation</span>
