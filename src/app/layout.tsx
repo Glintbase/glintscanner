@@ -12,6 +12,30 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+const SITE_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://glintbase.dev/#org",
+      "name": "Glintbase",
+      "url": "https://glintbase.dev",
+      "sameAs": ["https://github.com/Glintbase"]
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://scan.glintbase.dev/#app",
+      "name": "Glintbase Scanner",
+      "url": "https://scan.glintbase.dev",
+      "description": "Scores how ready a website, its docs, API or MCP server is for AI agents (Agent Readiness Score, ARS 3.4) and runs live races of real AI agents on a site.",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any (web)",
+      "isAccessibleForFree": true,
+      "publisher": { "@id": "https://glintbase.dev/#org" }
+    }
+  ]
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://scan.glintbase.dev"),
   title: {
@@ -87,6 +111,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full scroll-smooth`}>
       <head>
+        <script
+          type="application/ld+json"
+          // Static, author-controlled JSON: what the site is and who publishes it.
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSON_LD) }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `

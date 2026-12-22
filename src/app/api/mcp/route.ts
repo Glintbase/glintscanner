@@ -7,6 +7,7 @@ import { generateJourneyTreeSvg, svgToBase64, generateJourneyMermaid, generateFl
 import { deflateSync } from 'node:zlib';
 import { BUNDLED_SKILLS, BundledSkill } from '@/lib/scanner/mcp/skills';
 import { platformClientIp } from '@/lib/clientIp';
+import { validateScanUrl, policyToErrorCode } from '@/lib/scanner/v2/urlPolicy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,6 +36,32 @@ function cleanupStaleSessions() {
 // Prefer the platform-set header; only the first x-forwarded-for hop is client-supplied-safe on Vercel.
 /** tools/call names whose required "target" argument is a URL to probe. */
 const TARGET_TOOLS = new Set(['get_score', 'audit', 'simulate_flight', 'discover_surfaces']);
+
+/** Labels accepted by glintbase_simulate_flight's `persona` (must match TOOLS_MANIFEST). */
+const SIMULATE_PERSONAS = ['claude-code', 'cursor', 'perplexity', 'openclaw', 'hermes', 'opencode'];
+
+/**
+ * Validates a tool's target with the same URL and SSRF policy as POST /api/scan.
+ * Never rewrites or guesses a host: "http://localhost:3000" or "not a url" are refused,
+ * not turned into "http://.com" and scored.
+ */
+function checkToolTarget(raw: string): { ok: true; url: string } | { ok: false; code: string; message: string } {
+  const policy = validateScanUrl(raw);
+  if (!policy.ok || !policy.url) {
+    return { ok: false, code: policyToErrorCode(policy.code), message: policy.message || 'Invalid target URL' };
+  }
+  const parsed = new URL(policy.url);
+  // Keep the familiar origin form ("https://example.com") for a bare host.
+  const url = parsed.pathname === '/' && !parsed.search ? parsed.origin : policy.url;
+  return { ok: true, url };
+}
+
+function jsonRpcError(id: unknown, code: number, message: string, status = 400): Response {
+  return new Response(JSON.stringify({ jsonrpc: '2.0', id: id ?? null, error: { code, message } }), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+  });
+}
 
 function getClientIp(req: NextRequest): string {
   return platformClientIp(req.headers) || '127.0.0.1';
@@ -416,6 +443,14 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // JSON-RPC envelope: one request object per POST, with "jsonrpc": "2.0".
+  if (Array.isArray(body)) {
+    return jsonRpcError(null, -32600, 'Invalid Request: batch requests are not supported; send one JSON-RPC object per request');
+  }
+  if (!body || typeof body !== 'object' || body.jsonrpc !== '2.0' || typeof body.method !== 'string') {
+    return jsonRpcError(body && typeof body === 'object' ? body.id : null, -32600, 'Invalid Request: expected a JSON-RPC 2.0 object with "jsonrpc": "2.0" and a string "method"');
+  }
+
   const sessionId = url.searchParams.get('sessionId') || body.sessionId;
   const id = body.id ?? null;
   const method = body.method;
@@ -613,6 +648,12 @@ export async function POST(req: NextRequest) {
     // Tools that probe a site require an explicit target: never fall back to a default site.
     const missingTarget =
       TARGET_TOOLS.has(normalizedName) && (typeof toolArgs.target !== 'string' || !toolArgs.target.trim());
+    const targetCheck = TARGET_TOOLS.has(normalizedName) && !missingTarget ? checkToolTarget(toolArgs.target) : null;
+    const validatedTarget = targetCheck && targetCheck.ok ? targetCheck.url : '';
+    const badPersona =
+      normalizedName === 'simulate_flight' &&
+      toolArgs.persona !== undefined &&
+      !SIMULATE_PERSONAS.includes(toolArgs.persona);
 
     try {
       if (missingTarget) {
@@ -621,9 +662,24 @@ export async function POST(req: NextRequest) {
           id,
           error: { code: -32602, message: `Invalid params: "target" (URL) is required for ${rawToolName}` },
         };
+      } else if (targetCheck && !targetCheck.ok) {
+        rpcResponse = {
+          jsonrpc: '2.0',
+          id,
+          error: {
+            code: -32602,
+            message: `Invalid params: "target" was refused (${targetCheck.code}): ${targetCheck.message}`,
+            data: { code: targetCheck.code },
+          },
+        };
+      } else if (badPersona) {
+        rpcResponse = {
+          jsonrpc: '2.0',
+          id,
+          error: { code: -32602, message: `Invalid params: "persona" must be one of ${SIMULATE_PERSONAS.join(', ')}` },
+        };
       } else if (normalizedName === 'get_score') {
-        const rawTarget: string = toolArgs.target.trim();
-        const targetUrl = await E2BRunner.resolveTargetUrl(rawTarget);
+        const targetUrl = validatedTarget;
         const scorecard = await runArs3Probes(targetUrl);
 
         const result = {
@@ -644,8 +700,7 @@ export async function POST(req: NextRequest) {
           },
         };
       } else if (normalizedName === 'audit') {
-        const rawTarget: string = toolArgs.target.trim();
-        const targetUrl = await E2BRunner.resolveTargetUrl(rawTarget);
+        const targetUrl = validatedTarget;
         const scorecard = await runArs3Probes(targetUrl);
 
         rpcResponse = {
@@ -656,8 +711,7 @@ export async function POST(req: NextRequest) {
           },
         };
       } else if (normalizedName === 'simulate_flight') {
-        const rawTarget: string = toolArgs.target.trim();
-        const targetUrl = await E2BRunner.resolveTargetUrl(rawTarget);
+        const targetUrl = validatedTarget;
         const persona = toolArgs.persona || 'claude-code';
         const intent = toolArgs.intent || `Find the API docs and authenticate for ${targetUrl}`;
 
@@ -749,8 +803,7 @@ ${mermaidDiagram}`;
           },
         };
       } else if (normalizedName === 'discover_surfaces') {
-        const rawTarget: string = toolArgs.target.trim();
-        const targetUrl = await E2BRunner.resolveTargetUrl(rawTarget);
+        const targetUrl = validatedTarget;
         const scorecard = await runArs3Probes(targetUrl);
 
         const discoveryChecks = scorecard.layers.discovery?.checks || [];
@@ -759,62 +812,64 @@ ${mermaidDiagram}`;
         const paymentChecks = scorecard.layers.payments?.checks || [];
         const allChecks = [...discoveryChecks, ...usabilityChecks, ...accessChecks, ...paymentChecks];
 
-        const findCheck = (checks: any[], idPrefix: string) =>
-          checks.find(c => (c.checkId || c.id || '').toLowerCase().includes(idPrefix.toLowerCase()) || (c.name || '').toLowerCase().includes(idPrefix.toLowerCase()));
+        // Exact check IDs (substring matching picked unrelated checks, e.g. "mcp" -> registry listing).
+        const byId = (...ids: string[]) => allChecks.find((c) => ids.includes(c.checkId));
+        // A surface counts as found only when its check passed; warn/skip/na are not "found".
+        const isFound = (c: any) => Boolean(c && c.status === 'pass');
 
-        const robotsCheck = findCheck(discoveryChecks, 'robots');
-        const ardCheck = findCheck(discoveryChecks, 'ard');
-        const aiCatalogCheck = findCheck(discoveryChecks, 'ai-catalog') || findCheck(discoveryChecks, 'catalog');
-        const mcpCheck = findCheck(discoveryChecks, 'mcp') || findCheck(discoveryChecks, 'registry-branding');
-        const sitemapCheck = findCheck(discoveryChecks, 'sitemap');
-        const llmsCheck = findCheck(usabilityChecks, 'llms-txt') || findCheck(usabilityChecks, 'llms');
-        const llmsFullCheck = findCheck(usabilityChecks, 'llms-full');
-        const authCheck = findCheck(accessChecks, 'auth') || findCheck(usabilityChecks, 'auth');
-        const openapiCheck = findCheck(allChecks, 'openapi') || findCheck(allChecks, 'swagger') || findCheck(allChecks, 'spec');
+        const robotsCheck = byId('robots-ai-policy-quality');
+        const ardCheck = byId('ard-catalog');
+        const aiCatalogCheck = byId('ai-catalog-published');
+        const mcpCheck = byId('mcp-server-manifest');
+        const sitemapCheck = byId('sitemap-xml-present');
+        const llmsCheck = byId('llms-txt-exists');
+        const llmsFullCheck = byId('llms-full-txt-present');
+        const authCheck = byId('auth-md-structure', 'oauth-rfc9728-prm');
+        const openapiCheck = byId('openapi-spec');
 
         const surfaces = {
           robots: {
-            found: Boolean(robotsCheck && robotsCheck.status !== 'fail'),
+            found: isFound(robotsCheck),
             status: robotsCheck?.status || 'untested',
             evidence: robotsCheck?.message || (robotsCheck?.evidence ? JSON.stringify(robotsCheck.evidence) : 'No robots.txt detected'),
           },
           llmsTxt: {
-            found: Boolean(llmsCheck && llmsCheck.status !== 'fail'),
+            found: isFound(llmsCheck),
             status: llmsCheck?.status || 'untested',
             evidence: llmsCheck?.message || 'No /llms.txt entrypoint detected',
           },
           llmsFullTxt: {
-            found: Boolean(llmsFullCheck && llmsFullCheck.status !== 'fail'),
+            found: isFound(llmsFullCheck),
             status: llmsFullCheck?.status || 'untested',
             evidence: llmsFullCheck?.message || 'No /llms-full.txt detected',
           },
           ardCatalog: {
-            found: Boolean(ardCheck && ardCheck.status !== 'fail'),
+            found: isFound(ardCheck),
             status: ardCheck?.status || 'untested',
             evidence: ardCheck?.message || 'No /.well-known/ard.json detected',
           },
           aiCatalog: {
-            found: Boolean(aiCatalogCheck && aiCatalogCheck.status !== 'fail'),
+            found: isFound(aiCatalogCheck),
             status: aiCatalogCheck?.status || 'untested',
             evidence: aiCatalogCheck?.message || 'No /.well-known/ai-catalog.json detected',
           },
           mcpManifest: {
-            found: Boolean(mcpCheck && mcpCheck.status !== 'fail'),
+            found: isFound(mcpCheck),
             status: mcpCheck?.status || 'untested',
             evidence: mcpCheck?.message || 'No /.well-known/mcp/manifest.json detected',
           },
           authContract: {
-            found: Boolean(authCheck && authCheck.status !== 'fail'),
+            found: isFound(authCheck),
             status: authCheck?.status || 'untested',
             evidence: authCheck?.message || 'No /auth.md or RFC 9728 endpoint detected',
           },
           openapiSpec: {
-            found: Boolean(openapiCheck && openapiCheck.status !== 'fail'),
+            found: isFound(openapiCheck),
             status: openapiCheck?.status || 'untested',
             evidence: openapiCheck?.message || 'No OpenAPI / Swagger specification detected',
           },
           sitemap: {
-            found: Boolean(sitemapCheck && sitemapCheck.status !== 'fail'),
+            found: isFound(sitemapCheck),
             status: sitemapCheck?.status || 'untested',
             evidence: sitemapCheck?.message || 'No sitemap.xml detected',
           },
@@ -868,10 +923,11 @@ ${mermaidDiagram}`;
           };
         }
       } else {
+        // Unknown tool name is an invalid params error (MCP spec), not an unknown method.
         rpcResponse = {
           jsonrpc: '2.0',
           id,
-          error: { code: -32601, message: `Tool "${rawToolName}" not found` },
+          error: { code: -32602, message: `Unknown tool: "${rawToolName}"` },
         };
       }
     } catch (err: any) {

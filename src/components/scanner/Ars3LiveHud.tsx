@@ -316,7 +316,7 @@ export default function Ars3LiveHud({
             </span>
           </div>
 
-          {/* Sub-5s Execution Guarantee */}
+          {/* Parallel probe engine: registered check count */}
           <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] flex flex-col justify-between">
             <span className="text-[9px] text-white/40 uppercase tracking-widest font-bold">
               Parallel Probe Engine
