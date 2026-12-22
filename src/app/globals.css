@@ -212,6 +212,13 @@ html, body {
   }
 }
 
+/* gradients that run through black (via-black) would put dark text on black
+   in cream mode; swap them for a light warm tint over the card colour */
+[data-theme="cream"] [class*="via-black"] {
+  background-color: var(--cream-card) !important;
+  background-image: linear-gradient(to bottom right, rgba(255, 51, 0, 0.06), rgba(180, 120, 50, 0.04) 55%, rgba(139, 92, 246, 0.05)) !important;
+}
+
 /* keep brand accent colours readable in cream mode */
 [data-theme="cream"] .text-\[\#FF3300\]  { color: #CC2200 !important; }
 [data-theme="cream"] .text-\[\#22D3EE\]  { color: #0891b2 !important; }
