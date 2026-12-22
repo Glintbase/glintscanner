@@ -26,7 +26,7 @@ export const BUNDLED_SKILLS: Record<string, BundledSkill> = {
     content: `---
 name: glintbase-agent-readiness
 title: Glintbase Agent Readiness Master Playbook (ARS 3.4)
-version: 3.3.0
+version: 3.4.0
 layers: [discovery, access, usability, payments]
 ---
 
@@ -74,7 +74,7 @@ Layer weights depend on the site's archetype (API/devtool and docs: Discovery 20
     content: `---
 name: living-artifacts-architect
 title: Living Artifacts Specification (llms.txt & ard.json)
-version: 3.0.0
+version: 3.4.0
 ---
 
 # Living Artifacts Specification (llms.txt & ard.json)
