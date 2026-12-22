@@ -5,19 +5,17 @@ import { getScanBySlug, deriveCompany } from '@/lib/resolveSlug';
 import { getArsGrade } from '@/lib/scanner/shared';
 import { classifyArchetype } from '@/lib/scanner/v2/archetype';
 import { ALL_CHECKS } from '@/lib/scanner/v2/probes/registry';
+import { scoreVersionLabel } from '@/lib/scanHistory';
 import BriefingPrintButton from '@/components/scanner/BriefingPrintButton';
 import {
   AgentTrajectoryGraphic,
   LayerSpectrumGraphic,
-  MarketDistributionGraphic,
   ProtocolDeclarationMatrix,
-  TokenTaxGraphic,
   type TrajectoryStage,
   type LayerMetric,
   type ProtocolDeclaration,
-  type FrictionMetrics,
 } from '@/components/scanner/briefing/BriefingGraphics';
-import { ArrowLeft, CheckCircle2, AlertTriangle, XCircle, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,31 +34,9 @@ export async function generateMetadata({
   }
   return {
     title: `Executive report · ${domain} | Glintbase`,
-    description: `Executive AI Agent Readiness Audit and Benchmark for ${domain} (ARS 3.4 Standard).`,
+    description: `Executive AI Agent Readiness report for ${domain}, built from a persisted Glintbase scan.`,
   };
 }
-
-// ─── Known Peer Industry Benchmarks ──────────────────────────────────────────
-interface BenchmarkPeer {
-  domain: string;
-  company: string;
-  score: number;
-  grade: string;
-  isTarget?: boolean;
-}
-
-const INDUSTRY_BENCHMARKS: BenchmarkPeer[] = [
-  { domain: 'stripe.com', company: 'Stripe', score: 95, grade: 'A+' },
-  { domain: 'twilio.com', company: 'Twilio', score: 88, grade: 'A' },
-  { domain: 'supabase.com', company: 'Supabase', score: 74, grade: 'B' },
-  { domain: 'openai.com', company: 'OpenAI', score: 71, grade: 'B' },
-  { domain: 'github.com', company: 'GitHub', score: 68, grade: 'B' },
-  { domain: 'anthropic.com', company: 'Anthropic', score: 65, grade: 'B' },
-  { domain: 'resend.com', company: 'Resend', score: 58, grade: 'C' },
-  { domain: 'vercel.com', company: 'Vercel', score: 38, grade: 'D' },
-  { domain: 'cloudflare.com', company: 'Cloudflare', score: 35, grade: 'D' },
-  { domain: 'aws.amazon.com', company: 'AWS', score: 28, grade: 'F' },
-];
 
 export default async function ExecutiveBriefingPage({
   params,
@@ -123,25 +99,25 @@ export default async function ExecutiveBriefingPage({
   const l1Earned = l1Summary?.totalEarned ?? l1Summary?.baseEarned ?? 0;
   const l1Max = l1Summary?.baseMax ?? 20;
   const l1Pct = Math.round((l1Earned / (l1Max || 1)) * 100);
-  const l1Gaps = l1Summary?.checks?.filter((c: any) => c.status !== 'pass')?.length ?? 0;
+  const l1Gaps = failingChecks.filter((c) => c.layer === 'discovery').length;
 
   const l2Summary = scorecard?.layers?.access;
   const l2Earned = l2Summary?.totalEarned ?? l2Summary?.baseEarned ?? 0;
   const l2Max = l2Summary?.baseMax ?? 30;
   const l2Pct = Math.round((l2Earned / (l2Max || 1)) * 100);
-  const l2Gaps = l2Summary?.checks?.filter((c: any) => c.status !== 'pass')?.length ?? 0;
+  const l2Gaps = failingChecks.filter((c) => c.layer === 'access').length;
 
   const l3Summary = scorecard?.layers?.usability;
   const l3Earned = l3Summary?.totalEarned ?? l3Summary?.baseEarned ?? 0;
   const l3Max = l3Summary?.baseMax ?? 35;
   const l3Pct = Math.round((l3Earned / (l3Max || 1)) * 100);
-  const l3Gaps = l3Summary?.checks?.filter((c: any) => c.status !== 'pass')?.length ?? 0;
+  const l3Gaps = failingChecks.filter((c) => c.layer === 'usability').length;
 
   const l4Summary = scorecard?.layers?.payments;
   const l4Earned = l4Summary?.totalEarned ?? l4Summary?.baseEarned ?? 0;
   const l4Max = l4Summary?.baseMax ?? 0;
   const l4Pct = l4Max > 0 ? Math.round((l4Earned / l4Max) * 100) : 0;
-  const l4Gaps = l4Summary?.checks?.filter((c: any) => c.status !== 'pass')?.length ?? 0;
+  const l4Gaps = failingChecks.filter((c) => c.layer === 'payments').length;
 
   const layerMetrics: LayerMetric[] = [
     {
@@ -149,7 +125,6 @@ export default async function ExecutiveBriefingPage({
       earned: l1Earned,
       max: l1Max,
       pct: l1Pct,
-      benchmarkPct: 32,
       status: l1Pct >= 70 ? 'Optimal' : l1Pct >= 40 ? 'Moderate' : 'Remediate',
       gaps: l1Gaps,
     },
@@ -158,7 +133,6 @@ export default async function ExecutiveBriefingPage({
       earned: l2Earned,
       max: l2Max,
       pct: l2Pct,
-      benchmarkPct: 45,
       status: l2Pct >= 70 ? 'Optimal' : l2Pct >= 40 ? 'Moderate' : 'Remediate',
       gaps: l2Gaps,
     },
@@ -167,7 +141,6 @@ export default async function ExecutiveBriefingPage({
       earned: l3Earned,
       max: l3Max,
       pct: l3Pct,
-      benchmarkPct: 28,
       status: l3Pct >= 70 ? 'Optimal' : l3Pct >= 40 ? 'Moderate' : 'Remediate',
       gaps: l3Gaps,
     },
@@ -176,20 +149,21 @@ export default async function ExecutiveBriefingPage({
       earned: l4Earned,
       max: l4Max,
       pct: l4Pct,
-      benchmarkPct: 6,
       status: l4Max === 0 ? 'Exempt' : l4Pct >= 50 ? 'Optimal' : 'Needs attention',
       gaps: l4Gaps,
     },
   ];
 
-  // 6. 5-Stage Agent Trajectory Construction (Live Trace)
-  const robotsCheck = enrichedResults.find((c) => c.checkId === 'robots-ai-policy-quality');
-  const llmsCheck = enrichedResults.find((c) => c.checkId === 'llms-txt-exists');
-  const openapiCheck = enrichedResults.find((c) => c.checkId === 'openapi-spec');
-  const authCheck = enrichedResults.find((c) => c.checkId === 'auth-md-structure' || c.checkId === 'oauth-rfc9728-prm');
-  const mcpCheck = enrichedResults.find((c) => c.checkId === 'mcp-server-manifest');
-  const canaryCheck = enrichedResults.find((c) => c.checkId === 'anti-spa-404');
-  const paymentCheck = enrichedResults.find((c) => c.checkId === 'x402-support');
+  // 6. Check-based trajectory: derived from persisted check results. No agent is run.
+  const findCheck = (...ids: string[]) => enrichedResults.find((c) => ids.includes(c.checkId));
+  const robotsCheck = findCheck('robots-ai-policy-quality');
+  const llmsCheck = findCheck('llms-txt-exists');
+  const openapiCheck = findCheck('openapi-spec');
+  const authCheck = findCheck('auth-md-structure', 'oauth-rfc9728-prm');
+  const mcpCheck = findCheck('mcp-server-manifest');
+  const canaryCheck = findCheck('anti-spa-404');
+  const paymentCheck = findCheck('x402-support', 'mpp-support');
+  const webmcpCheck = findCheck('webmcp');
 
   const trajectoryStages: TrajectoryStage[] = [
     {
@@ -199,25 +173,29 @@ export default async function ExecutiveBriefingPage({
       status:
         robotsCheck?.status === 'pass' && llmsCheck?.status === 'pass'
           ? 'pass'
-          : robotsCheck?.status === 'pass'
+          : robotsCheck?.status === 'pass' || llmsCheck?.status === 'pass'
           ? 'warn'
           : 'fail',
       diagnostic:
-        llmsCheck?.status === 'pass'
-          ? 'Verified /llms.txt context index with clean AI crawler allowance.'
+        robotsCheck?.status === 'pass' && llmsCheck?.status === 'pass'
+          ? 'AI crawler policy check and /llms.txt check both passed.'
           : robotsCheck?.status === 'pass'
-          ? 'AI crawlers permitted, but missing /llms.txt context catalog.'
-          : 'Robots.txt blocks or restricts primary AI crawler user-agents.',
+          ? 'AI crawler policy check passed; /llms.txt check did not.'
+          : llmsCheck?.status === 'pass'
+          ? '/llms.txt check passed; AI crawler policy check did not.'
+          : 'Neither the AI crawler policy check nor the /llms.txt check passed.',
     },
     {
       step: '02',
       name: 'Context Ingestion',
-      protocol: 'OpenAPI 3.1 Schema',
-      status: openapiCheck?.status === 'pass' ? 'pass' : 'fail',
+      protocol: 'OpenAPI schema',
+      status: openapiCheck?.status === 'pass' ? 'pass' : openapiCheck?.status === 'warn' ? 'warn' : 'fail',
       diagnostic:
         openapiCheck?.status === 'pass'
-          ? 'Structured OpenAPI schema accessible for zero-shot tool compilation.'
-          : 'Missing OpenAPI 3.x schema; agent forced to parse untyped HTML.',
+          ? 'An OpenAPI schema was found and parsed.'
+          : openapiCheck?.status === 'warn'
+          ? 'The OpenAPI check returned a warning; see the matrix below.'
+          : 'No parseable OpenAPI schema was found.',
     },
     {
       step: '03',
@@ -226,13 +204,13 @@ export default async function ExecutiveBriefingPage({
       status: authCheck?.status === 'pass' ? 'pass' : 'fail',
       diagnostic:
         authCheck?.status === 'pass'
-          ? 'Autonomous credential acquisition protocol verified.'
-          : 'No machine auth specification; autonomous workflow halts at login.',
+          ? 'A machine-readable auth declaration was found.'
+          : 'No machine-readable auth declaration was found.',
     },
     {
       step: '04',
       name: 'Tool Execution',
-      protocol: 'MCP / Anti-SPA Canary',
+      protocol: 'MCP / 404 canary',
       status:
         mcpCheck?.status === 'pass' && canaryCheck?.status === 'pass'
           ? 'pass'
@@ -240,167 +218,115 @@ export default async function ExecutiveBriefingPage({
           ? 'warn'
           : 'fail',
       diagnostic:
-        mcpCheck?.status === 'pass'
-          ? 'Streamable HTTP MCP tools active with clean HTTP 404 guard.'
+        mcpCheck?.status === 'pass' && canaryCheck?.status === 'pass'
+          ? 'MCP manifest found, and unknown paths return a real 404.'
+          : mcpCheck?.status === 'pass'
+          ? 'MCP manifest found, but the 404 canary check did not pass.'
           : canaryCheck?.status === 'pass'
-          ? 'Clean 404 boundary verified, but missing native MCP server.'
-          : 'Missing MCP tools and soft-404 SPA leak poisons context window.',
+          ? 'Unknown paths return a real 404, but no MCP manifest was found.'
+          : 'No MCP manifest was found, and the 404 canary check did not pass.',
     },
     {
       step: '05',
       name: 'Settlement',
-      protocol: 'x402 / MPP Protocol',
+      protocol: 'x402 / MPP',
       status:
         l4Max === 0
-          ? 'pass'
+          ? 'na'
           : paymentCheck?.status === 'pass'
           ? 'pass'
           : 'warn',
       diagnostic:
         l4Max === 0
-          ? 'Exempt from autonomous payments under current profile.'
+          ? 'Payments layer not applicable to this archetype.'
           : paymentCheck?.status === 'pass'
-          ? 'HTTP 402 / MPP autonomous micropayment capability detected.'
-          : 'No machine payment declaration; transactions require human checkout.',
+          ? 'A machine payment declaration (x402 or MPP) was detected.'
+          : 'No machine payment declaration was detected.',
     },
   ];
 
-  // 7. Core Protocol Declaration Matrix
+  // 7. Core Protocol Declaration Matrix (status comes from the persisted check; missing = not recorded)
+  const statusOf = (check: any, missingAs: ProtocolDeclaration['status'] = 'unknown'): ProtocolDeclaration['status'] =>
+    !check ? missingAs : check.status === 'pass' ? 'pass' : check.status === 'warn' ? 'warn' : 'fail';
+  const canaryHttp = canaryCheck?.evidence?.canaryStatus;
+
   const protocolMatrix: ProtocolDeclaration[] = [
     {
       name: 'AI Crawler Permissions',
       pathOrStandard: '/robots.txt',
-      status: robotsCheck?.status === 'pass' ? 'pass' : 'fail',
-      latencyOrHttp: robotsCheck?.evidence?.status ? `HTTP ${robotsCheck.evidence.status}` : 'HTTP 200',
-      agentImpact: 'Controls whether ClaudeBot, GPTBot, and Perplexity index your apex pages.',
+      status: statusOf(robotsCheck),
+      agentImpact: 'Says whether AI crawlers such as ClaudeBot, GPTBot and PerplexityBot may fetch your pages.',
     },
     {
       name: 'LLMs Context Index',
       pathOrStandard: '/llms.txt',
-      status: llmsCheck?.status === 'pass' ? 'pass' : 'fail',
-      latencyOrHttp: llmsCheck?.evidence?.status ? `HTTP ${llmsCheck.evidence.status}` : '404 Absent',
-      agentImpact: 'Eliminates 90%+ token waste by providing curated markdown context to LLMs.',
+      status: statusOf(llmsCheck),
+      agentImpact: 'Gives agents a curated markdown index instead of having to read full HTML pages.',
     },
     {
       name: 'OpenAPI Specification',
       pathOrStandard: '/openapi.json',
-      status: openapiCheck?.status === 'pass' ? 'pass' : 'fail',
-      latencyOrHttp: openapiCheck?.evidence?.status ? `HTTP ${openapiCheck.evidence.status}` : '404 Absent',
-      agentImpact: 'Provides deterministic types and endpoints for agent tool generation.',
+      status: statusOf(openapiCheck),
+      agentImpact: 'Provides typed endpoints that agents can turn into tool calls.',
     },
     {
-      name: 'Autonomous Machine Auth',
+      name: 'Machine Auth',
       pathOrStandard: '/.well-known/auth.md',
-      status: authCheck?.status === 'pass' ? 'pass' : 'fail',
-      latencyOrHttp: authCheck?.evidence?.status ? `HTTP ${authCheck.evidence.status}` : '404 Absent',
-      agentImpact: 'Enables autonomous agents to register and claim API tokens without human login.',
+      status: statusOf(authCheck),
+      agentImpact: 'Describes how an agent can obtain credentials without a human login.',
     },
     {
       name: 'Model Context Protocol',
-      pathOrStandard: '/api/mcp (Streamable)',
-      status: mcpCheck?.status === 'pass' ? 'pass' : 'fail',
-      latencyOrHttp: mcpCheck?.evidence?.status ? `HTTP ${mcpCheck.evidence.status}` : 'Not Mounted',
-      agentImpact: 'Allows Claude Desktop, Cursor, and ChatGPT Sites to run tools in your API.',
+      pathOrStandard: 'MCP server manifest',
+      status: statusOf(mcpCheck),
+      agentImpact: 'Lets MCP clients such as Claude Desktop and Cursor call tools in your API.',
     },
     {
-      name: 'Anti-SPA 404 Canary Guard',
-      pathOrStandard: '/_canary_404_test',
-      status: canaryCheck?.status === 'pass' ? 'pass' : 'fail',
-      latencyOrHttp: canaryCheck?.evidence?.status ? `HTTP ${canaryCheck.evidence.status}` : '200 Soft-404',
-      agentImpact: 'Guarantees dead links return true 404 rather than HTML bundle hallucination traps.',
+      name: 'Anti-SPA 404 Canary',
+      pathOrStandard: 'random unknown path',
+      status: statusOf(canaryCheck),
+      httpStatus: typeof canaryHttp === 'number' ? `HTTP ${canaryHttp}` : undefined,
+      agentImpact: 'A real 404 for unknown paths stops agents treating an app shell as page content.',
     },
     {
       name: 'WebMCP Client Tools',
       pathOrStandard: 'DOM toolname attributes',
-      status: enrichedResults.find((c) => c.checkId === 'webmcp')?.status === 'pass' ? 'pass' : 'warn',
-      latencyOrHttp: 'DOM AST',
-      agentImpact: 'Enables browser-resident agents (Chrome 157+, ChatGPT Sites) to trigger UI actions.',
+      status: statusOf(webmcpCheck),
+      agentImpact: 'Lets browser-resident agents call declared UI actions.',
     },
     {
       name: 'Machine Payment Protocol',
-      pathOrStandard: 'HTTP 402 / MPP Header',
-      status: l4Max === 0 ? 'na' : paymentCheck?.status === 'pass' ? 'pass' : 'warn',
-      latencyOrHttp: l4Max === 0 ? 'Exempt' : 'Header Missing',
-      agentImpact: 'Allows agents to complete paid API calls and transactions autonomously.',
+      pathOrStandard: 'HTTP 402 / MPP',
+      status: l4Max === 0 ? 'na' : statusOf(paymentCheck),
+      agentImpact: 'Lets agents pay for API calls without a human checkout.',
     },
   ];
 
-  // 8. Market Benchmarking Math & Surrounding Peer Board
-  const percentile = Math.min(
-    99,
-    Math.max(1, Math.round(100 / (1 + Math.exp(-(score - 38) / 16))))
-  );
-  const ecosystemAvg = 38;
-  const ptsDiff = score - ecosystemAvg;
-
-  // Insert target domain into benchmark list and sort
-  const combinedPeers: BenchmarkPeer[] = [
-    ...INDUSTRY_BENCHMARKS.filter((p) => p.domain.toLowerCase() !== domain.toLowerCase()),
-    {
-      domain,
-      company,
-      score,
-      grade: arsGrade,
-      isTarget: true,
-    },
-  ].sort((a, b) => b.score - a.score);
-
-  const targetIdx = combinedPeers.findIndex((p) => p.isTarget);
-  const rank = targetIdx + 1;
-  const totalPeers = combinedPeers.length;
-
-  // Extract 5 peers centered on target
-  let sliceStart = Math.max(0, targetIdx - 2);
-  const sliceEnd = Math.min(totalPeers, sliceStart + 5);
-  if (sliceEnd - sliceStart < 5 && sliceStart > 0) {
-    sliceStart = Math.max(0, sliceEnd - 5);
-  }
-  const surroundingPeers = combinedPeers.slice(sliceStart, sliceEnd);
+  // 8. Check counts (measured)
+  const scoredChecks = enrichedResults.filter((c) => !c.isBonus && c.status !== 'skipped');
+  const scoredPassing = scoredChecks.filter((c) => c.status === 'pass').length;
 
   // 9. Prioritized Identified Business Risks (Top Failing Checks by Point Impact)
-  const prioritizedRisks = failingChecks
+  const prioritizedRisks = [...failingChecks]
     .sort((a, b) => b.maxPoints - a.maxPoints)
     .slice(0, 3);
 
-  // 10. Quantifiable Friction & Telemetry Simulation
-  const hasLlms = llmsCheck?.status === 'pass';
-  const hasOpenApi = openapiCheck?.status === 'pass';
-  const hasAuth = authCheck?.status === 'pass';
-  const hasMcp = mcpCheck?.status === 'pass';
-
-  const currentTokens = hasLlms ? 1400 : hasOpenApi ? 14500 : 28400;
-  const remediatedTokens = 850;
-  const currentLatencyMs = hasMcp ? 450 : hasOpenApi ? 1200 : 3800;
-  const remediatedLatencyMs = 280;
-  const currentFailureRate = hasAuth && hasMcp ? 8 : hasOpenApi ? 38 : 62;
-  const remediatedFailureRate = 4;
-  const estCostPer1k = Number(((currentTokens * 1000 * 0.000003)).toFixed(2));
-  const remediatedCostPer1k = Number(((remediatedTokens * 1000 * 0.000003)).toFixed(2));
-
-  const frictionMetrics: FrictionMetrics = {
-    currentTokens,
-    remediatedTokens,
-    currentLatencyMs,
-    remediatedLatencyMs,
-    currentFailureRate,
-    remediatedFailureRate,
-    estCostPer1k,
-    remediatedCostPer1k,
-  };
-
-  // 11. Prioritized Remediation Roadmap (Derived from scorecard remediations or failing checks)
+  // 10. Prioritized Remediation Roadmap (Derived from scorecard remediations or failing checks)
+  const failingById = new Map(failingChecks.map((c) => [c.checkId, c]));
   const rawRemediations: any[] = scorecard?.remediations || [];
-  const planItems: any[] = rawRemediations.map((rem: any, idx: number) => ({
-    num: String(idx + 1).padStart(2, '0'),
-    title: rem.title,
-    layer: rem.layer ? rem.layer.charAt(0).toUpperCase() + rem.layer.slice(1) : 'Discovery',
-    targetFile: rem.targetFile || 'public/.well-known/ard.json',
-    points: `+${failingChecks.find((c) => c.checkId === rem.id)?.maxPoints || 3}.0 pts`,
-    pointsNum: failingChecks.find((c) => c.checkId === rem.id)?.maxPoints || 3,
-    fixCommand: rem.fixCommand || `glintbase remediate ${rem.id}`,
-    diffSnippet: rem.diffSnippet,
-    desc: rem.description,
-  }));
+  const planItems: any[] = rawRemediations.map((rem: any, idx: number) => {
+    const matched = failingById.get(rem.id);
+    return {
+      num: String(idx + 1).padStart(2, '0'),
+      title: rem.title,
+      layer: rem.layer ? rem.layer.charAt(0).toUpperCase() + rem.layer.slice(1) : 'Discovery',
+      targetFile: rem.targetFile || null,
+      pointsNum: matched ? matched.maxPoints : null,
+      fixCommand: rem.fixCommand || `glintbase remediate ${rem.id}`,
+      diffSnippet: rem.diffSnippet,
+      desc: rem.description,
+    };
+  });
 
   // If scorecard had fewer than 5 remediations, augment with top failing checks
   if (planItems.length < 5 && failingChecks.length > 0) {
@@ -420,14 +346,15 @@ export default async function ExecutiveBriefingPage({
           ? 'app/api/mcp/route.ts'
           : fail.checkId.includes('spa') || fail.checkId.includes('404')
           ? 'app/not-found.tsx'
-          : 'public/robots.txt';
+          : fail.checkId.includes('robots')
+          ? 'public/robots.txt'
+          : null;
 
         planItems.push({
           num: String(planItems.length + 1).padStart(2, '0'),
           title: `Remediate ${fail.name}`,
           layer: layerStr,
           targetFile,
-          points: `+${fail.maxPoints}.0 pts`,
           pointsNum: fail.maxPoints,
           fixCommand: `glintbase remediate ${fail.checkId}`,
           diffSnippet: null,
@@ -437,23 +364,22 @@ export default async function ExecutiveBriefingPage({
     }
   }
 
-  const totalProjectedGain = planItems.reduce((sum, item) => sum + (item.pointsNum || 3), 0);
-  const projectedScore = Math.min(100, score + totalProjectedGain);
+  // Points at stake: registry points of the failing checks behind the listed fixes.
+  // Not a projected score: the final score also depends on layer weights, bonuses and gates.
+  const shownPlanItems = planItems.slice(0, 5);
+  const pointsAtStake = shownPlanItems.reduce((sum, item) => sum + (item.pointsNum || 0), 0);
 
-  const currentDateFormatted = new Date().toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
-
-  const currentDateTimeFormatted = new Date().toLocaleString('en-US', {
-    month: 'numeric',
-    day: 'numeric',
-    year: '2-digit',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
+  // Dates and version come from the persisted scan, not from the time of viewing.
+  const scannedAt = dbData.created_at ? new Date(dbData.created_at) : null;
+  const scannedAtValid = scannedAt && !Number.isNaN(scannedAt.getTime()) ? scannedAt : null;
+  const scanDateFormatted = scannedAtValid
+    ? scannedAtValid.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+    : 'date not recorded';
+  const scanDateShort = scannedAtValid
+    ? scannedAtValid.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+    : 'not recorded';
+  const versionLabel = scoreVersionLabel(dbData.score_version);
+  const runningHeader = `Executive report · ${domain} | Glintbase ${versionLabel}`;
 
   return (
     <div className="min-h-screen bg-[#F7F6F3] text-stone-900 font-sans print:bg-white">
@@ -507,7 +433,7 @@ export default async function ExecutiveBriefingPage({
         </Link>
         <div className="flex items-center gap-3">
           <span className="text-xs font-mono text-stone-500 hidden sm:inline">
-            A4 Executive Briefing · ARS 3.4 Standard
+            A4 Executive Briefing · {versionLabel}
           </span>
           <BriefingPrintButton url={targetUrl} score={score} companySlug={params.slug} />
         </div>
@@ -528,12 +454,11 @@ export default async function ExecutiveBriefingPage({
                     G
                   </div>
                   <span className="text-[10px] font-mono tracking-[0.2em] uppercase text-stone-500 font-bold">
-                    EXECUTIVE AUDIT REPORT · ARS 3.4 STANDARD
+                    EXECUTIVE AUDIT REPORT · {versionLabel.toUpperCase()}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-bold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  VERIFIED RUN
+                <div className="flex items-center gap-1.5 text-[10px] font-mono text-stone-600 bg-stone-50 px-2 py-0.5 rounded border border-stone-200 font-bold">
+                  PERSISTED SCAN
                 </div>
               </div>
 
@@ -546,7 +471,7 @@ export default async function ExecutiveBriefingPage({
                   <span>•</span>
                   <span>Archetype: {archetype?.label || 'Developer Platform'}</span>
                   <span>•</span>
-                  <span>Evaluated: {currentDateFormatted}</span>
+                  <span>Scanned: {scanDateFormatted}</span>
                 </div>
               </div>
             </div>
@@ -554,39 +479,33 @@ export default async function ExecutiveBriefingPage({
             {/* Executive Calibrated Narrative */}
             <div className="space-y-2 text-stone-700 leading-relaxed font-sans text-xs sm:text-sm">
               <p>
-                This executive briefing evaluates the machine-readability, automated access, and
-                tool execution readiness of <strong>{domain}</strong> under the <strong>ARS 3.4
-                Standard</strong>. Using open-protocol probes across four architectural
-                layers, Glintbase measures how effectively AI agents (such as Claude Code, Cursor,
-                ChatGPT Sites, and LangChain agents) can discover, authenticate, and execute actions
-                against your services without human supervision.
+                This executive briefing summarises a persisted Glintbase scan of <strong>{domain}</strong>,
+                scored under <strong>{versionLabel}</strong>. The scan runs deterministic probes for the
+                machine-readable files and endpoints that AI agents (such as Claude Code, Cursor and
+                ChatGPT) use to discover, authenticate against and call a service. It does not run an
+                agent against your site.
               </p>
               <p>
                 {score >= 80 ? (
                   <>
-                    <strong>{domain}</strong> demonstrates exceptional autonomous readiness, ranking
-                    in the top decile of audited platforms. Foundational declarations including structured
-                    OpenAPI schemas and discovery catalogs are operational, providing AI agents with high-fidelity
-                    integration surfaces.
+                    <strong>{domain}</strong> passes most of the checks: the core machine-readable
+                    declarations, such as schemas and discovery files, are in place.
                   </>
                 ) : score >= 60 ? (
                   <>
-                    <strong>{domain}</strong> provides a solid baseline for developer interaction, but
-                    experiences material drop-offs during autonomous machine authentication and real-time
-                    tool execution. Resolving key gaps will immediately elevate your platform to Tier-1
-                    autonomous status.
+                    <strong>{domain}</strong> passes many of the discovery checks, but has gaps in
+                    machine authentication or tool access. The plan on the last page lists the failing
+                    checks with the most points first.
                   </>
                 ) : score >= 40 ? (
                   <>
-                    <strong>{domain}</strong> is currently human-optimized. Autonomous AI agents attempting
-                    to navigate or use your service encounter substantial friction—falling back to unassisted
-                    HTML scraping and incurring severe token taxes that frequently lead to workflow timeouts.
+                    <strong>{domain}</strong> is mostly built for human visitors. Several machine-readable
+                    declarations are missing, so an agent would have to read HTML pages to find what it needs.
                   </>
                 ) : (
                   <>
-                    <strong>{domain}</strong> is currently inaccessible to autonomous AI agents. Key
-                    machine declarations (including OpenAPI definitions, machine authentication manifests,
-                    and context catalogs) are absent, preventing automated tools from operating safely.
+                    <strong>{domain}</strong> is missing most machine-readable declarations, including
+                    OpenAPI definitions, machine authentication files and context catalogs.
                   </>
                 )}
               </p>
@@ -613,42 +532,42 @@ export default async function ExecutiveBriefingPage({
                 </div>
               </div>
 
-              {/* Card 2: Market Rank */}
+              {/* Card 2: Checks passed */}
               <div className="border border-stone-200/90 rounded-lg p-4 bg-white space-y-1">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-bold">
-                  PEER RANK
+                  CHECKS PASSED
                 </div>
                 <div className="text-3xl sm:text-4xl font-mono font-black text-stone-900">
-                  #{rank}
+                  {scoredPassing}
                 </div>
                 <div className="text-[10px] font-mono text-stone-500 pt-1 border-t border-stone-100">
-                  Among {totalPeers} benchmark peers
+                  of {scoredChecks.length} scored checks
                 </div>
               </div>
 
-              {/* Card 3: Percentile */}
+              {/* Card 3: Failing checks */}
               <div className="border border-stone-200/90 rounded-lg p-4 bg-white space-y-1">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-bold">
-                  PERCENTILE TIER
+                  FAILING CHECKS
                 </div>
-                <div className="text-3xl sm:text-4xl font-mono font-black text-[#FF3300]">
-                  {percentile}th
+                <div className="text-3xl sm:text-4xl font-mono font-black text-stone-900">
+                  {failingChecks.length}
                 </div>
                 <div className="text-[10px] font-mono text-stone-500 pt-1 border-t border-stone-100">
-                  {percentile >= 75 ? 'Top quartile' : percentile >= 50 ? 'Above median' : 'Below median'}
+                  not passing in this scan
                 </div>
               </div>
 
-              {/* Card 4: Ecosystem Avg */}
+              {/* Card 4: Scan date */}
               <div className="border border-stone-200/90 rounded-lg p-4 bg-white space-y-1">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-bold">
-                  BENCHMARK DELTA
+                  SCANNED
                 </div>
-                <div className="text-3xl sm:text-4xl font-mono font-black text-stone-900">
-                  {ptsDiff >= 0 ? `+${ptsDiff}` : `${ptsDiff}`}
+                <div className="text-lg sm:text-xl font-mono font-black text-stone-900 leading-tight pt-2">
+                  {scanDateShort}
                 </div>
                 <div className="text-[10px] font-mono text-stone-500 pt-1 border-t border-stone-100">
-                  vs {ecosystemAvg} pts ecosystem avg
+                  {versionLabel}
                 </div>
               </div>
             </div>
@@ -660,7 +579,7 @@ export default async function ExecutiveBriefingPage({
           {/* Running Footer Page 1 */}
           <footer className="pt-4 mt-6 border-t border-stone-200 flex items-center justify-between text-[10px] font-mono text-stone-400">
             <span>https://scan.glintbase.dev/scan/{params.slug}</span>
-            <span>1/5</span>
+            <span>1/4</span>
           </footer>
         </section>
 
@@ -671,22 +590,22 @@ export default async function ExecutiveBriefingPage({
           <div className="space-y-6">
             {/* Running Header */}
             <div className="border-b border-stone-100 pb-2 flex items-center justify-between text-[9px] font-mono text-stone-400 uppercase">
-              <span>{currentDateTimeFormatted}</span>
-              <span>Executive report · {domain} | Glintbase ARS 3.4</span>
+              <span>Scanned {scanDateShort}</span>
+              <span>{runningHeader}</span>
             </div>
 
             {/* Section 01: Agent Interaction Trajectory */}
             <div className="space-y-3">
               <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-stone-400 font-bold">
-                01 / AUTONOMOUS TRAJECTORY TRACE
+                01 / CHECK-BASED TRAJECTORY
               </div>
               <h2 className="text-2xl sm:text-3xl font-serif font-normal text-stone-900">
-                Where autonomous agents succeed or drop off
+                Which agent steps your declarations support
               </h2>
               <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                When an AI agent executes a workflow targeting your domain, it advances through five
-                discrete phases. If any phase lacks machine-legible declarations, the agent either halts
-                with an exception or burns unnecessary tokens attempting heuristic recovery.
+                An agent working with your service typically needs five things: to find you, read your
+                API, authenticate, call tools and, where relevant, pay. Each stage below is derived from
+                the scan's check results for that step. No agent was run to produce it.
               </p>
 
               {/* Trajectory Graphic */}
@@ -708,109 +627,34 @@ export default async function ExecutiveBriefingPage({
           {/* Running Footer Page 2 */}
           <footer className="pt-4 mt-6 border-t border-stone-200 flex items-center justify-between text-[10px] font-mono text-stone-400">
             <span>https://scan.glintbase.dev/scan/{params.slug}</span>
-            <span>2/5</span>
+            <span>2/4</span>
           </footer>
         </section>
 
         {/* =========================================================================
-            PAGE 3: Peer Benchmarks & Existing Verified Assets
+            PAGE 3: Existing Strengths, Failing Checks & Live Race Link
            ========================================================================= */}
         <section className="print-page bg-white p-8 sm:p-12 rounded-xl shadow-xs border border-stone-200/90 flex flex-col justify-between">
           <div className="space-y-6">
             {/* Running Header */}
             <div className="border-b border-stone-100 pb-2 flex items-center justify-between text-[9px] font-mono text-stone-400 uppercase">
-              <span>{currentDateTimeFormatted}</span>
-              <span>Executive report · {domain} | Glintbase ARS 3.4</span>
+              <span>Scanned {scanDateShort}</span>
+              <span>{runningHeader}</span>
             </div>
 
-            {/* Section 03: Market Position & Peer Benchmark */}
+            {/* Section 03: What Already Works (Passing Checks) */}
             <div className="space-y-3">
               <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-stone-400 font-bold">
-                03 / MARKET BENCHMARKING
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-serif font-normal text-stone-900">
-                Position relative to industry peers
-              </h2>
-              <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                With a score of <strong>{score}/100</strong>, {domain} sits at the <strong>{percentile}th percentile</strong> of
-                technology organizations audited under the ARS 3.4 framework. The following table highlights
-                the closest platform peers in your scoring band.
-              </p>
-
-              {/* Market Distribution Graphic */}
-              <MarketDistributionGraphic score={score} percentile={percentile} />
-
-              {/* Peer Benchmark Table */}
-              <div className="border border-stone-200 rounded-lg overflow-hidden bg-white mt-3">
-                <div className="bg-stone-50/75 px-4 py-2 border-b border-stone-200 text-[10px] font-mono font-bold uppercase text-stone-500">
-                  CLOSEST PEER PLATFORMS (ARS 3.4 COHORT)
-                </div>
-                <table className="w-full text-left text-xs font-sans">
-                  <thead>
-                    <tr className="border-b border-stone-200 bg-stone-50/30 text-[9px] font-mono uppercase text-stone-400">
-                      <th className="py-2 px-3 font-semibold">Rank</th>
-                      <th className="py-2 px-3 font-semibold">Platform Domain</th>
-                      <th className="py-2 px-3 font-semibold">ARS Score</th>
-                      <th className="py-2 px-3 font-semibold">Grade</th>
-                      <th className="py-2 px-3 font-semibold">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100 text-stone-700">
-                    {surroundingPeers.map((peer, idx) => {
-                      const isYou = peer.isTarget;
-                      return (
-                        <tr
-                          key={idx}
-                          className={
-                            isYou
-                              ? 'bg-[#FF3300]/5 font-semibold text-[#FF3300]'
-                              : 'hover:bg-stone-50/50'
-                          }
-                        >
-                          <td className="py-2.5 px-3 font-mono text-[11px]">
-                            #{sliceStart + idx + 1}
-                          </td>
-                          <td className="py-2.5 px-3 font-serif flex items-center gap-2">
-                            <span>{peer.domain}</span>
-                            {isYou && (
-                              <span className="text-[9px] font-mono uppercase font-black px-1.5 py-0.5 rounded bg-[#FF3300] text-white">
-                                YOU
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono font-bold">
-                            {peer.score}/100
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-[10px]">
-                            {peer.grade}
-                          </td>
-                          <td className="py-2.5 px-3 text-[10px] font-mono">
-                            {peer.score >= 80 ? (
-                              <span className="text-emerald-600 font-bold">Leader</span>
-                            ) : peer.score >= 60 ? (
-                              <span className="text-amber-600 font-bold">Competitive</span>
-                            ) : (
-                              <span className="text-stone-500">Developing</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Section 04: What Already Works (Verified Passing Assets) */}
-            <div className="space-y-3 pt-2">
-              <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-stone-400 font-bold">
-                04 / EXISTING STRENGTHS
+                03 / EXISTING STRENGTHS
               </div>
               <h3 className="text-lg font-serif font-normal text-stone-900">
-                Verified passing technical assets
+                Checks that passed in this scan
               </h3>
               <div className="border border-stone-200 rounded-lg p-4 bg-white">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                  {passingChecks.length === 0 && (
+                    <p className="text-stone-500">No checks passed in this scan.</p>
+                  )}
                   {passingChecks.slice(0, 8).map((c, i) => (
                     <div key={i} className="flex items-start gap-2 text-stone-700">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
@@ -825,42 +669,27 @@ export default async function ExecutiveBriefingPage({
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Running Footer Page 3 */}
-          <footer className="pt-4 mt-6 border-t border-stone-200 flex items-center justify-between text-[10px] font-mono text-stone-400">
-            <span>https://scan.glintbase.dev/scan/{params.slug}</span>
-            <span>3/5</span>
-          </footer>
-        </section>
-
-        {/* =========================================================================
-            PAGE 4: Quantified Business Risks & Token Tax Impact
-           ========================================================================= */}
-        <section className="print-page bg-white p-8 sm:p-12 rounded-xl shadow-xs border border-stone-200/90 flex flex-col justify-between">
-          <div className="space-y-6">
-            {/* Running Header */}
-            <div className="border-b border-stone-100 pb-2 flex items-center justify-between text-[9px] font-mono text-stone-400 uppercase">
-              <span>{currentDateTimeFormatted}</span>
-              <span>Executive report · {domain} | Glintbase ARS 3.4</span>
-            </div>
-
-            {/* Section 05: The Risks */}
-            <div className="space-y-4">
+            {/* Section 04: Failing checks */}
+            <div className="space-y-4 pt-2">
               <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-stone-400 font-bold">
-                05 / IDENTIFIED RISKS & VULNERABILITIES
+                04 / FAILING CHECKS
               </div>
               <h2 className="text-2xl sm:text-3xl font-serif font-normal text-stone-900">
-                Critical bottlenecks impacting agent adoption
+                The failing checks worth the most points
               </h2>
               <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                Autonomous agents operate without the contextual tolerance of humans. When critical
-                declarations are omitted, automated tools do not guess—they abort workflows or generate
-                hallucinated parameters. The following high-severity defects were confirmed during this audit:
+                These are the failing checks with the highest point values in this scan. Each one is a
+                declaration an agent would otherwise have to work around by reading HTML or asking a human.
               </p>
 
               {/* Detailed Risk Items */}
               <div className="space-y-3">
+                {prioritizedRisks.length === 0 && (
+                  <p className="text-xs text-stone-500 border border-stone-200 rounded-lg p-4">
+                    No scored checks failed in this scan.
+                  </p>
+                )}
                 {prioritizedRisks.map((risk, idx) => (
                   <div
                     key={idx}
@@ -870,7 +699,7 @@ export default async function ExecutiveBriefingPage({
                       0{idx + 1}
                     </div>
                     <div className="space-y-1.5 flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-serif font-bold text-stone-900 text-sm sm:text-base">
                           {risk.name}
                         </span>
@@ -895,52 +724,72 @@ export default async function ExecutiveBriefingPage({
               </div>
             </div>
 
-            {/* Visual Graphic: Token Tax & Machine Friction Analysis */}
-            <div className="space-y-2 pt-2">
-              <TokenTaxGraphic metrics={frictionMetrics} />
+            {/* Measured agent behaviour lives in the live race, not in this report */}
+            <div className="border border-stone-200 rounded-lg p-4 bg-stone-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-bold">
+                  TOKENS, TIME AND SUCCESS RATE
+                </div>
+                <p className="text-xs text-stone-600 leading-relaxed">
+                  This report does not measure agent token use, latency or failure rates. To see real
+                  agents attempt a task on {domain}, with measured steps and timings, run a live race.
+                </p>
+              </div>
+              <Link
+                href={`/race?site=${encodeURIComponent(targetUrl)}`}
+                className="no-print inline-flex items-center justify-center gap-1.5 shrink-0 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-700 rounded-md px-3 py-2 transition"
+              >
+                Run a live race
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
           </div>
 
-          {/* Running Footer Page 4 */}
+          {/* Running Footer Page 3 */}
           <footer className="pt-4 mt-6 border-t border-stone-200 flex items-center justify-between text-[10px] font-mono text-stone-400">
             <span>https://scan.glintbase.dev/scan/{params.slug}</span>
-            <span>4/5</span>
+            <span>3/4</span>
           </footer>
         </section>
 
         {/* =========================================================================
-            PAGE 5: Prioritized Engineering Plan & Audit Governance
+            PAGE 4: Prioritized Engineering Plan & Methodology
            ========================================================================= */}
         <section className="print-page bg-white p-8 sm:p-12 rounded-xl shadow-xs border border-stone-200/90 flex flex-col justify-between">
           <div className="space-y-5">
             {/* Running Header */}
             <div className="border-b border-stone-100 pb-2 flex items-center justify-between text-[9px] font-mono text-stone-400 uppercase">
-              <span>{currentDateTimeFormatted}</span>
-              <span>Executive report · {domain} | Glintbase ARS 3.4</span>
+              <span>Scanned {scanDateShort}</span>
+              <span>{runningHeader}</span>
             </div>
 
-            {/* Section 06: Prioritized Remediation Roadmap */}
+            {/* Section 05: Prioritized Remediation Roadmap */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
                   <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-stone-400 font-bold">
-                    06 / THE REMEDIATION PLAN
+                    05 / THE REMEDIATION PLAN
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-serif font-normal text-stone-900">
                     Targeted engineering actions
                   </h2>
                 </div>
                 <div className="text-right font-mono text-xs">
-                  <div className="text-stone-400 text-[10px] uppercase">PROJECTED RECOVERY</div>
+                  <div className="text-stone-400 text-[10px] uppercase">CHECK POINTS AT STAKE</div>
                   <div className="font-bold text-emerald-600">
-                    {score} → {projectedScore}/100 (+{totalProjectedGain} pts)
+                    {pointsAtStake} of {activeDenominator} pts
                   </div>
                 </div>
               </div>
 
               {/* Concrete Plan Cards */}
               <div className="space-y-2.5">
-                {planItems.slice(0, 5).map((item, idx) => (
+                {shownPlanItems.length === 0 && (
+                  <p className="text-xs text-stone-500 border border-stone-200 rounded-lg p-3.5">
+                    No remediations are listed for this scan.
+                  </p>
+                )}
+                {shownPlanItems.map((item, idx) => (
                   <div
                     key={idx}
                     className="border border-stone-200/90 rounded-lg p-3.5 bg-white flex items-start gap-3"
@@ -958,17 +807,21 @@ export default async function ExecutiveBriefingPage({
                             ({item.layer})
                           </span>
                         </div>
-                        <span className="text-[9px] font-mono font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                          {item.points}
-                        </span>
+                        {item.pointsNum ? (
+                          <span className="text-[9px] font-mono font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 shrink-0">
+                            {item.pointsNum} pts
+                          </span>
+                        ) : null}
                       </div>
 
-                      <div className="text-[11px] font-mono text-stone-500 flex items-center gap-2">
-                        <span>Target file:</span>
-                        <code className="text-stone-800 bg-stone-100 px-1 py-0.2 rounded text-[10px]">
-                          {item.targetFile}
-                        </code>
-                      </div>
+                      {item.targetFile ? (
+                        <div className="text-[11px] font-mono text-stone-500 flex items-center gap-2">
+                          <span>Target file:</span>
+                          <code className="text-stone-800 bg-stone-100 px-1 py-0.2 rounded text-[10px]">
+                            {item.targetFile}
+                          </code>
+                        </div>
+                      ) : null}
 
                       <p className="text-[11px] text-stone-600 leading-snug">
                         {item.desc}
@@ -985,30 +838,36 @@ export default async function ExecutiveBriefingPage({
                   </div>
                 ))}
               </div>
+              <p className="text-[10px] font-mono text-stone-400 leading-snug">
+                Points at stake is the sum of registry points for the failing checks behind these fixes,
+                out of this scan&apos;s active denominator. It is not a projected score: the final score
+                also depends on layer weights, bonus checks and score caps.
+              </p>
             </div>
 
-            {/* Section 07: Methodology & Continuous Governance */}
+            {/* Section 06: Methodology */}
             <div className="border-t border-stone-200 pt-4 space-y-2 text-stone-500 font-sans text-[11px]">
               <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-bold">
-                07 / METHODOLOGY & AUDIT GOVERNANCE
+                06 / METHODOLOGY
               </div>
               <p className="leading-relaxed">
-                The Glintbase Agent Readiness Score (ARS 3.4) is an open industry audit methodology
-                calibrated against live LLM execution engines (including Claude 3.7 Sonnet, OpenAI o3,
-                and Gemini 2.5 Flash). Probes are executed deterministically against declared endpoints.
-                Dynamic denominators prevent archetype bias by excluding non-applicable protocol layers.
+                The Glintbase Agent Readiness Score is computed from deterministic probes of declared
+                files and endpoints (robots.txt, llms.txt, OpenAPI, auth.md, MCP and others). Each check
+                has fixed points in the public check registry. Layers that do not apply to the site&apos;s
+                archetype are excluded from the denominator. This report shows only values recorded in
+                the scan; it does not estimate agent cost, latency or success rates.
               </p>
-              <div className="flex items-center justify-between pt-1 text-[10px] font-mono text-stone-400">
-                <span>Verification Engine: Glintbase ars-3.4.0</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] font-mono text-stone-400">
+                <span>Scoring model: {versionLabel}</span>
                 <span>Automated CI/CD Remediation: glintbase.dev/docs/ci</span>
               </div>
             </div>
           </div>
 
-          {/* Running Footer Page 5 */}
+          {/* Running Footer Page 4 */}
           <footer className="pt-4 mt-4 border-t border-stone-200 flex items-center justify-between text-[10px] font-mono text-stone-400">
             <span>https://scan.glintbase.dev/scan/{params.slug}</span>
-            <span>5/5</span>
+            <span>4/4</span>
           </footer>
         </section>
       </main>

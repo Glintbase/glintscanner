@@ -53,22 +53,17 @@ const RESOURCES: Resource[] = [
   },
   {
     id: "cli",
-    name: "Glintbase CLI (v3.0.0)",
+    name: "Glintbase CLI",
     icon: <Terminal size={22} />,
     accent: "#22D3EE",
     bestFor: "Terminal, CI/CD & Local Repos",
     pitch:
-      "Full ARS 3.4 codebase auditor, multi-agent flight simulator, and zero-drift GitHub Actions CI shields for your terminal.",
+      "ARS 3.4 codebase and URL auditor, remediation fixes and a GitHub Actions CI gate for your terminal.",
     commands: [
       {
         label: "Full Codebase / URL Audit",
         language: "bash",
         code: `npx @glintbase/cli audit https://docs.example.com`,
-      },
-      {
-        label: "Multi-Agent Flight Simulator",
-        language: "bash",
-        code: `npx @glintbase/cli simulate --agent claude-code --intent "Authenticate and call API"`,
       },
       {
         label: "Zero-Drift CI Quality Gate",
@@ -89,7 +84,7 @@ const RESOURCES: Resource[] = [
     accent: "#8B5CF6",
     bestFor: "Agent Context & Playbooks",
     pitch:
-      "Teach Claude Code, Cursor, and Windsurf how to build living artifacts, author WorkOS auth.md, and optimize token tax.",
+      "Teach Claude Code, Cursor, and Windsurf how to build living artifacts, author WorkOS auth.md, and keep docs compact for agents.",
     commands: [
       {
         label: "Install a skill into workspace",
@@ -140,7 +135,7 @@ const COMPARISON: { label: string; web: string; cli: string; mcp: string }[] = [
   { label: "Setup", web: "None (zero-install)", cli: "npm install @glintbase/cli", mcp: "Paste URL or command" },
   { label: "Execution Engine", web: "Real agents in sandboxes (race) + navigation probe", cli: "Deterministic & Live LLM", mcp: "Multi-Modal (JSON + SVG Image)" },
   { label: "Target Scope", web: "Public Web URLs", cli: "Local codebases & Live URLs", mcp: "Local repos (.) & Live URLs" },
-  { label: "Token Efficiency", web: "Real-time SSE streaming", cli: "Exit codes & JSON/MD", mcp: "< 200 tok cards & multi-modal" },
+  { label: "Token Efficiency", web: "Real-time SSE streaming", cli: "Exit codes & JSON/MD", mcp: "Compact text cards & multi-modal" },
   { label: "Drift Prevention", web: "Replay URL (#data=...)", cli: "GitHub Actions CI Gate", mcp: "In-memory AST Sandboxing" },
 ];
 

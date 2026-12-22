@@ -448,9 +448,13 @@ export default function ResultsReport({ score, checks: rawChecks, scanId, url }:
     return pages.filter((p: any) => p.wordCount > 1500).length;
   }, [pages]);
 
-  const locatingDifficulty = useMemo(() => {
-    if (!graph || !graph.metrics) return 0;
-    return (graph.metrics.islands * 10) + (graph.metrics.deadEnds * 8) + (graph.metrics.missingBridges * 12);
+  // Raw navigation-issue counts from the crawl graph (no weighting). null = not recorded.
+  const navIssues = useMemo(() => {
+    if (!graph || !graph.metrics) return null;
+    const islands = Number(graph.metrics.islands) || 0;
+    const deadEnds = Number(graph.metrics.deadEnds) || 0;
+    const missingBridges = Number(graph.metrics.missingBridges) || 0;
+    return { islands, deadEnds, missingBridges, total: islands + deadEnds + missingBridges };
   }, [graph]);
 
   const scoreVersion =
@@ -687,11 +691,11 @@ export default function ResultsReport({ score, checks: rawChecks, scanId, url }:
       }
 
       report += `### 3. Expose /llms.txt and /llms-full.txt\n`;
-      report += `- **Problem:** Standard documentation frameworks (Docusaurus, Mintlify, GitBook) inject massive HTML sidebars, header blocks, script tags, and footer noise. When parsed by agents, this noise consumes up to 80% of context window space.\n`;
-      report += `- **Solution:** Expose a clean Markdown catalog at \`/llms.txt\` and compile your entire documentation database into a single, clean text file at \`/llms-full.txt\`. Strip all HTML boilerplates and navigation trees to save up to 90% in token overhead.\n\n`;
+      report += `- **Problem:** Standard documentation frameworks (Docusaurus, Mintlify, GitBook) inject massive HTML sidebars, header blocks, script tags, and footer noise. When parsed by agents, this markup takes up context window space that the page content could use.\n`;
+      report += `- **Solution:** Expose a clean Markdown catalog at \`/llms.txt\` and compile your entire documentation database into a single, clean text file at \`/llms-full.txt\`. Strip HTML boilerplate and navigation trees so agents read only the content.\n\n`;
       
       report += `### 4. Compress OpenAPI Specifications\n`;
-      report += `- **Problem:** Large OpenAPI specs (exceeding 50 endpoints) can easily consume over 100k tokens, bloating agent context windows.\n`;
+      report += `- **Problem:** Large OpenAPI specs can be too big to fit comfortably in an agent's context window.\n`;
       report += `- **Solution:** Provide a lightweight summary OpenAPI schema (e.g., \`openapi-summary.json\`) containing only primary routes and request/response parameters, omitting large description fields and duplicate definitions.\n\n`;
       
       report += `---\n\n`;
@@ -1098,10 +1102,13 @@ export default function ResultsReport({ score, checks: rawChecks, scanId, url }:
                 </div>
               </div>
               <div className="px-3 sm:px-6 py-4 sm:py-5 text-center lg:text-left">
-                <div className="text-[8px] font-mono uppercase tracking-widest text-white/25 mb-1 truncate">Nav Gap</div>
-                <div className="flex items-baseline justify-center lg:justify-start gap-1">
-                  <span className={`text-2xl sm:text-3xl font-black font-mono ${locatingDifficulty > 40 ? 'text-[#FF3300]' : 'text-[#8B5CF6]'}`}>{locatingDifficulty}</span>
-                  <span className="text-[10px] font-mono text-white/30">pts</span>
+                <div className="text-[8px] font-mono uppercase tracking-widest text-white/25 mb-1 truncate">Nav Issues</div>
+                <div
+                  className="flex items-baseline justify-center lg:justify-start gap-1"
+                  title={navIssues ? `${navIssues.islands} isolated pages, ${navIssues.deadEnds} dead ends, ${navIssues.missingBridges} missing links` : 'Not recorded for this scan'}
+                >
+                  <span className={`text-2xl sm:text-3xl font-black font-mono ${navIssues && navIssues.total > 0 ? 'text-[#FF3300]' : 'text-[#8B5CF6]'}`}>{navIssues ? navIssues.total : '—'}</span>
+                  <span className="text-[10px] font-mono text-white/30">{navIssues ? 'found' : 'n/a'}</span>
                 </div>
               </div>
             </div>
@@ -1118,7 +1125,7 @@ export default function ResultsReport({ score, checks: rawChecks, scanId, url }:
                   Developer Track & MCP Parity
                 </div>
                 <div className="text-[11px] text-white/50 truncate font-mono">
-                  Inspect in CLI or test live agent trajectories in Flight Simulator
+                  Inspect in the CLI, or walk your docs with the navigation probe
                 </div>
               </div>
             </div>
@@ -1142,7 +1149,7 @@ export default function ResultsReport({ score, checks: rawChecks, scanId, url }:
                 className="px-3 py-1.5 rounded-lg bg-[#FF3300] hover:bg-[#FF3300]/90 text-white text-xs font-bold font-mono uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-md shadow-[#FF3300]/20"
               >
                 <Play size={12} fill="currentColor" />
-                <span>Flight Simulator</span>
+                <span>Navigation probe</span>
               </Link>
 
               <button
@@ -1164,10 +1171,10 @@ export default function ResultsReport({ score, checks: rawChecks, scanId, url }:
           {soft404Detected && (
             <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs space-y-2">
               <div className="flex items-center gap-2 font-bold text-amber-300 uppercase tracking-wider font-mono">
-                <AlertTriangle size={16} /> Anti-SPA Canary Hazard Detected
+                <AlertTriangle size={16} /> Soft-404 detected
               </div>
               <p className="leading-relaxed text-amber-200/80">
-                Non-existent routes return HTTP 200 HTML shells instead of RFC 7807 404 JSON. Autonomous agent personas (Claude Code, Cursor, Perplexity) parse these HTML shells as valid API bodies, resulting in hallucinated fields and stuck retry loops.
+                Non-existent routes return HTTP 200 HTML shells instead of a 404. An agent that requests a wrong or outdated URL gets a normal-looking page instead of an error, so it can mistake the app shell for real content.
               </p>
               <div className="text-[11px] font-mono text-amber-300/90 pt-1">
                 Fix: Deploy an Anti-SPA 404 handler returning genuine HTTP 404 status.
@@ -1646,41 +1653,38 @@ export default function ResultsReport({ score, checks: rawChecks, scanId, url }:
 
 
 
-        {/* ———— Agent Flight Simulator Cockpit Banner ———— */}
+        {/* ———— Live Agent Race Banner ———— */}
         <div className="mt-8 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.03] via-black to-[#FF3300]/[0.04] p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 glint-card">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-[9px] font-mono font-bold uppercase tracking-[0.25em] text-[#FF3300]">
               <Zap size={12} />
-              Autonomous Agent Flight Simulator
+              Live Agent Race
             </div>
             <h3 className="text-lg sm:text-xl font-bold text-white font-mono uppercase tracking-tight">
-              Test Real Agent Execution In The Cockpit
+              Watch Real Agents Work On This Site
             </h3>
             <p className="text-xs text-white/50 leading-relaxed font-sans">
-              Evaluate real-world agent execution against this ecosystem across Claude Code, Cursor & Windsurf, and Perplexity Sonar. Measure token consumption tax, schema friction risks, and autonomous credential handshakes.
+              This report checks declarations; it does not run an agent. A live race runs real agents
+              against a task on this site and records their steps, timings and outcome. For a quicker
+              check, the navigation probe walks your docs with real requests and estimates page tokens
+              from response size.
             </p>
-            <div className="flex flex-wrap gap-2 pt-2">
-              <span className="px-2.5 py-1 rounded-md bg-white/[0.03] border border-white/10 text-[9px] font-mono text-white/50">
-                5-Phase Trajectory
-              </span>
-              <span className="px-2.5 py-1 rounded-md bg-white/[0.03] border border-white/10 text-[9px] font-mono text-white/50">
-                BPE Token Tax Counter
-              </span>
-              <span className="px-2.5 py-1 rounded-md bg-white/[0.03] border border-white/10 text-[9px] font-mono text-white/50">
-                Time-to-First-Tool-Call (TTFTC)
-              </span>
-              <span className="px-2.5 py-1 rounded-md bg-white/[0.03] border border-white/10 text-[9px] font-mono text-white/50">
-                Schema Friction Index
-              </span>
-            </div>
           </div>
-          <Link
-            href={`/simulate?url=${encodeURIComponent(url || '')}`}
-            className="inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-white bg-[#FF3300] hover:bg-[#FF3300]/90 rounded-xl px-6 py-4 transition-all font-mono shrink-0 shadow-[0_0_20px_rgba(255,51,0,0.35)] hover:shadow-[0_0_30px_rgba(255,51,0,0.55)] cursor-pointer active:scale-[0.96]"
-          >
-            Launch Flight Simulator
-            <ExternalLink size={13} />
-          </Link>
+          <div className="flex flex-col sm:flex-row gap-2 shrink-0 w-full md:w-auto">
+            <Link
+              href={`/race?site=${encodeURIComponent(url || '')}`}
+              className="inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-white bg-[#FF3300] hover:bg-[#FF3300]/90 rounded-xl px-6 py-4 transition-all font-mono shadow-[0_0_20px_rgba(255,51,0,0.35)] hover:shadow-[0_0_30px_rgba(255,51,0,0.55)] cursor-pointer active:scale-[0.96]"
+            >
+              Run a live race
+              <ExternalLink size={13} />
+            </Link>
+            <Link
+              href={`/simulate?url=${encodeURIComponent(url || '')}`}
+              className="inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-white/80 hover:text-white border border-white/15 hover:border-white/30 rounded-xl px-6 py-4 transition-all font-mono cursor-pointer active:scale-[0.96]"
+            >
+              Navigation probe
+            </Link>
+          </div>
         </div>
 
         {/* ———— Enterprise Audit Banner ———— */}

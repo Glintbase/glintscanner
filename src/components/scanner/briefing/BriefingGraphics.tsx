@@ -5,30 +5,32 @@ export interface TrajectoryStage {
   step: string;
   name: string;
   protocol: string;
-  status: 'pass' | 'warn' | 'fail';
+  status: 'pass' | 'warn' | 'fail' | 'na';
   diagnostic: string;
 }
 
 export function AgentTrajectoryGraphic({ stages }: { stages: TrajectoryStage[] }) {
-  const getStatusColor = (status: 'pass' | 'warn' | 'fail') => {
+  const getStatusColor = (status: TrajectoryStage['status']) => {
     switch (status) {
       case 'pass':
-        return { bg: '#EDF3EC', border: '#10B981', text: '#346538', badge: 'VERIFIED' };
+        return { bg: '#EDF3EC', border: '#10B981', text: '#346538', badge: 'PASS' };
       case 'warn':
-        return { bg: '#FBF3DB', border: '#F59E0B', text: '#956400', badge: 'FRICTION' };
+        return { bg: '#FBF3DB', border: '#F59E0B', text: '#956400', badge: 'PARTIAL' };
       case 'fail':
-        return { bg: '#FDEBEC', border: '#EF4444', text: '#9F2F2D', badge: 'BLOCKED' };
+        return { bg: '#FDEBEC', border: '#EF4444', text: '#9F2F2D', badge: 'FAIL' };
+      case 'na':
+        return { bg: '#F5F5F4', border: '#D6D3D1', text: '#57534E', badge: 'N/A' };
     }
   };
 
   return (
     <div className="w-full border border-stone-200 rounded-lg p-4 bg-white/80">
-      <div className="flex items-center justify-between border-b border-stone-100 pb-2 mb-3">
+      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-stone-100 pb-2 mb-3">
         <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">
-          AUTONOMOUS AGENT EXECUTION PIPELINE · LIVE TRACE
+          AGENT STEPS · DERIVED FROM CHECK RESULTS
         </span>
         <span className="text-[10px] font-mono text-stone-400">
-          5-STAGE DETERMINISTIC PROBE
+          NO AGENT RUN
         </span>
       </div>
 
@@ -95,7 +97,6 @@ export interface LayerMetric {
   earned: number;
   max: number;
   pct: number;
-  benchmarkPct: number;
   status: string;
   gaps: number;
 }
@@ -103,20 +104,10 @@ export interface LayerMetric {
 export function LayerSpectrumGraphic({ layers }: { layers: LayerMetric[] }) {
   return (
     <div className="w-full border border-stone-200 rounded-lg p-5 bg-white space-y-4">
-      <div className="flex items-center justify-between border-b border-stone-100 pb-2">
+      <div className="border-b border-stone-100 pb-2">
         <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">
-          ARS 3.4 ARCHITECTURAL LAYER DECOMPOSITION
+          SCORE BY ARCHITECTURAL LAYER
         </span>
-        <div className="flex items-center gap-4 text-[10px] font-mono text-stone-500">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-[#FF3300]" />
-            <span>Target Domain</span>
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-stone-300" />
-            <span>Ecosystem Avg</span>
-          </span>
-        </div>
       </div>
 
       <div className="space-y-4">
@@ -127,7 +118,7 @@ export function LayerSpectrumGraphic({ layers }: { layers: LayerMetric[] }) {
 
           return (
             <div key={idx} className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
                 <div className="flex items-center gap-2">
                   <span className="font-serif font-bold text-stone-900">{layer.name}</span>
                   <span className="text-[10px] font-mono text-stone-500">
@@ -135,28 +126,30 @@ export function LayerSpectrumGraphic({ layers }: { layers: LayerMetric[] }) {
                   </span>
                 </div>
                 <div className="flex items-center gap-3 font-mono text-xs">
+                  {layer.max === 0 ? (
+                    <span className="text-[10px] font-semibold text-stone-500 bg-stone-50 px-1.5 py-0.5 rounded border border-stone-200">
+                      not applicable
+                    </span>
+                  ) : (
+                  <>
                   <span className="font-bold text-stone-900">{layer.pct}%</span>
-                  <span className="text-stone-400 text-[10px]">vs {layer.benchmarkPct}% avg</span>
                   {layer.gaps > 0 ? (
                     <span className="text-[10px] font-semibold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
-                      {layer.gaps} {layer.gaps === 1 ? 'gap' : 'gaps'}
+                      {layer.gaps} failing
                     </span>
                   ) : (
                     <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                      optimal
+                      no gaps
                     </span>
+                  )}
+                  </>
                   )}
                 </div>
               </div>
 
-              {/* Dual comparative progress bar */}
+              {/* Layer progress bar (hidden when the layer does not apply) */}
+              {layer.max > 0 && (
               <div className="relative h-3 w-full bg-stone-100 rounded-sm overflow-hidden flex items-center">
-                {/* Benchmark tick marker */}
-                <div
-                  className="absolute top-0 bottom-0 z-10 border-r-2 border-dashed border-stone-400/80"
-                  style={{ left: `${Math.min(100, Math.max(0, layer.benchmarkPct))}%` }}
-                  title={`Ecosystem Average: ${layer.benchmarkPct}%`}
-                />
                 {/* Actual Domain fill */}
                 <div
                   className="h-full transition-all rounded-xs"
@@ -166,6 +159,7 @@ export function LayerSpectrumGraphic({ layers }: { layers: LayerMetric[] }) {
                   }}
                 />
               </div>
+              )}
             </div>
           );
         })}
@@ -174,115 +168,13 @@ export function LayerSpectrumGraphic({ layers }: { layers: LayerMetric[] }) {
   );
 }
 
-// ─── 3. Market Distribution Histogram (SVG) ──────────────────────────────────
-export function MarketDistributionGraphic({
-  score,
-  percentile,
-}: {
-  score: number;
-  percentile: number;
-}) {
-  // 10 score deciles: 0-10, 11-20, ... 91-100
-  // Real tech ecosystem distribution weights (right-skewed toward lower/mid readiness)
-  const deciles = [
-    { range: '0-10', weight: 8 },
-    { range: '11-20', weight: 14 },
-    { range: '21-30', weight: 22 },
-    { range: '31-40', weight: 28 }, // Median cluster
-    { range: '41-50', weight: 18 },
-    { range: '51-60', weight: 12 },
-    { range: '61-70', weight: 8 },
-    { range: '71-80', weight: 5 },
-    { range: '81-90', weight: 3 },
-    { range: '91-100', weight: 1 },
-  ];
-
-  const targetIndex = Math.min(9, Math.max(0, Math.floor(score / 10)));
-  const maxWeight = 30;
-
-  return (
-    <div className="border border-stone-200 rounded-lg p-5 bg-white space-y-3">
-      <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">
-          MARKET READINESS DISTRIBUTION (ECOSYSTEM COHORT)
-        </span>
-        <span className="text-[10px] font-mono text-stone-500">
-          YOUR POSITION: <strong className="text-[#FF3300]">{percentile}th PERCENTILE</strong>
-        </span>
-      </div>
-
-      {/* SVG Bar Chart */}
-      <div className="pt-2">
-        <svg viewBox="0 0 500 120" className="w-full h-24 overflow-visible">
-          {deciles.map((d, i) => {
-            const barWidth = 42;
-            const gap = 8;
-            const x = i * (barWidth + gap) + 4;
-            const barHeight = (d.weight / maxWeight) * 80;
-            const y = 90 - barHeight;
-            const isTarget = i === targetIndex;
-
-            return (
-              <g key={i}>
-                <rect
-                  x={x}
-                  y={y}
-                  width={barWidth}
-                  height={barHeight}
-                  rx={2}
-                  fill={isTarget ? '#FF3300' : '#E7E5E4'}
-                />
-                {isTarget && (
-                  <g>
-                    <text
-                      x={x + barWidth / 2}
-                      y={y - 8}
-                      textAnchor="middle"
-                      fill="#FF3300"
-                      fontSize="9"
-                      fontWeight="bold"
-                      fontFamily="monospace"
-                    >
-                      YOU ({score})
-                    </text>
-                    <polygon
-                      points={`${x + barWidth / 2 - 3},${y - 4} ${x + barWidth / 2 + 3},${y - 4} ${x + barWidth / 2},${y - 1}`}
-                      fill="#FF3300"
-                    />
-                  </g>
-                )}
-                <text
-                  x={x + barWidth / 2}
-                  y={105}
-                  textAnchor="middle"
-                  fill={isTarget ? '#1C1917' : '#78716C'}
-                  fontSize="8"
-                  fontFamily="monospace"
-                  fontWeight={isTarget ? 'bold' : 'normal'}
-                >
-                  {d.range}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-
-      <div className="text-[10px] font-sans text-stone-500 pt-1 flex items-center justify-between border-t border-stone-100">
-        <span>Low Agent Legibility (0-30)</span>
-        <span>Ecosystem Median (38)</span>
-        <span>Autonomous Leaderboard (80+)</span>
-      </div>
-    </div>
-  );
-}
-
-// ─── 4. Protocol Declaration Matrix (In-Depth Technical Table) ────────────────
+// ─── 3. Protocol Declaration Matrix (In-Depth Technical Table) ────────────────
 export interface ProtocolDeclaration {
   name: string;
   pathOrStandard: string;
-  status: 'pass' | 'warn' | 'fail' | 'na';
-  latencyOrHttp?: string;
+  status: 'pass' | 'warn' | 'fail' | 'na' | 'unknown';
+  /** HTTP status recorded by the probe, when the probe records one. */
+  httpStatus?: string;
   agentImpact: string;
 }
 
@@ -293,12 +185,12 @@ export function ProtocolDeclarationMatrix({
 }) {
   return (
     <div className="border border-stone-200 rounded-lg overflow-hidden bg-white">
-      <div className="bg-stone-50/75 px-4 py-2.5 border-b border-stone-200 flex items-center justify-between">
+      <div className="bg-stone-50/75 px-4 py-2.5 border-b border-stone-200 flex flex-wrap items-center justify-between gap-1">
         <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-500">
           CORE MACHINE-READABLE PROTOCOL DECLARATION MATRIX
         </span>
         <span className="text-[10px] font-mono text-stone-400">
-          8 OPEN PROTOCOL VECTORS
+          {protocols.length} DECLARATIONS
         </span>
       </div>
 
@@ -309,7 +201,7 @@ export function ProtocolDeclarationMatrix({
               <th className="py-2 px-3 font-semibold">Protocol / Standard</th>
               <th className="py-2 px-3 font-semibold">Expected Vector</th>
               <th className="py-2 px-3 font-semibold">Scan Result</th>
-              <th className="py-2 px-3 font-semibold">HTTP / Latency</th>
+              <th className="py-2 px-3 font-semibold">Recorded HTTP</th>
               <th className="py-2 px-3 font-semibold">Agent Operational Consequence</th>
             </tr>
           </thead>
@@ -318,19 +210,23 @@ export function ProtocolDeclarationMatrix({
               const statusPill =
                 p.status === 'pass' ? (
                   <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                    <span className="text-emerald-500">●</span> VERIFIED
+                    <span className="text-emerald-500">●</span> PASS
                   </span>
                 ) : p.status === 'warn' ? (
                   <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                    <span className="text-amber-500">●</span> DEGRADED
+                    <span className="text-amber-500">●</span> WARN
+                  </span>
+                ) : p.status === 'unknown' ? (
+                  <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-stone-500 bg-stone-50 px-1.5 py-0.5 rounded border border-stone-200">
+                    <span>?</span> NOT RECORDED
                   </span>
                 ) : p.status === 'na' ? (
                   <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-stone-500 bg-stone-50 px-1.5 py-0.5 rounded border border-stone-200">
-                    <span>—</span> EXEMPT
+                    <span>—</span> N/A
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
-                    <span className="text-rose-500">✕</span> ABSENT
+                    <span className="text-rose-500">✕</span> FAIL
                   </span>
                 );
 
@@ -344,7 +240,7 @@ export function ProtocolDeclarationMatrix({
                   </td>
                   <td className="py-2.5 px-3 whitespace-nowrap">{statusPill}</td>
                   <td className="py-2.5 px-3 font-mono text-[10px] text-stone-500 whitespace-nowrap">
-                    {p.latencyOrHttp || '—'}
+                    {p.httpStatus || 'not recorded'}
                   </td>
                   <td className="py-2.5 px-3 text-[11px] text-stone-600 leading-snug">
                     {p.agentImpact}
@@ -354,98 +250,6 @@ export function ProtocolDeclarationMatrix({
             })}
           </tbody>
         </table>
-      </div>
-    </div>
-  );
-}
-
-// ─── 5. Token Tax & Latency Comparison Graphic (Before vs After) ──────────────
-export interface FrictionMetrics {
-  currentTokens: number;
-  remediatedTokens: number;
-  currentLatencyMs: number;
-  remediatedLatencyMs: number;
-  currentFailureRate: number;
-  remediatedFailureRate: number;
-  estCostPer1k: number;
-  remediatedCostPer1k: number;
-}
-
-export function TokenTaxGraphic({ metrics }: { metrics: FrictionMetrics }) {
-  const tokenReduction = Math.round(
-    ((metrics.currentTokens - metrics.remediatedTokens) / (metrics.currentTokens || 1)) * 100
-  );
-  const latencyReduction = Math.round(
-    ((metrics.currentLatencyMs - metrics.remediatedLatencyMs) /
-      (metrics.currentLatencyMs || 1)) *
-      100
-  );
-
-  return (
-    <div className="border border-stone-200 rounded-lg p-5 bg-white space-y-3">
-      <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">
-          MACHINE FRICTION & TELEMETRY IMPACT · VIRTUAL SANDBOX ESTIMATE
-        </span>
-        <span className="text-[10px] font-mono text-emerald-600 font-bold">
-          -{tokenReduction}% CONTEXT TAX REDUCTION
-        </span>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {/* Token Burn */}
-        <div className="border border-stone-200/80 rounded p-3 bg-stone-50/40">
-          <div className="text-[9px] font-mono text-stone-400 uppercase tracking-wider mb-1">
-            BPE TOKEN TAX / SESSION
-          </div>
-          <div className="text-xl font-mono font-black text-rose-600">
-            {metrics.currentTokens.toLocaleString()}
-          </div>
-          <div className="text-[10px] font-mono text-emerald-600 pt-1 flex items-center gap-1">
-            <span>↓ {metrics.remediatedTokens.toLocaleString()} tokens</span>
-            <span className="font-bold">(-{tokenReduction}%)</span>
-          </div>
-        </div>
-
-        {/* Discovery Latency */}
-        <div className="border border-stone-200/80 rounded p-3 bg-stone-50/40">
-          <div className="text-[9px] font-mono text-stone-400 uppercase tracking-wider mb-1">
-            TIME TO FIRST TOOL (TTFTC)
-          </div>
-          <div className="text-xl font-mono font-black text-stone-800">
-            {(metrics.currentLatencyMs / 1000).toFixed(1)}s
-          </div>
-          <div className="text-[10px] font-mono text-emerald-600 pt-1 flex items-center gap-1">
-            <span>↓ {(metrics.remediatedLatencyMs / 1000).toFixed(1)}s</span>
-            <span className="font-bold">(-{latencyReduction}%)</span>
-          </div>
-        </div>
-
-        {/* Agent Drop-Off */}
-        <div className="border border-stone-200/80 rounded p-3 bg-stone-50/40">
-          <div className="text-[9px] font-mono text-stone-400 uppercase tracking-wider mb-1">
-            MISSION FAILURE RATE
-          </div>
-          <div className="text-xl font-mono font-black text-rose-600">
-            {metrics.currentFailureRate}%
-          </div>
-          <div className="text-[10px] font-mono text-emerald-600 pt-1 flex items-center gap-1">
-            <span>↓ &lt; {metrics.remediatedFailureRate}% failure</span>
-          </div>
-        </div>
-
-        {/* Cost per 1k */}
-        <div className="border border-stone-200/80 rounded p-3 bg-stone-50/40">
-          <div className="text-[9px] font-mono text-stone-400 uppercase tracking-wider mb-1">
-            EST. INGESTION COST / 1K CALLS
-          </div>
-          <div className="text-xl font-mono font-black text-stone-800">
-            ${metrics.estCostPer1k.toFixed(2)}
-          </div>
-          <div className="text-[10px] font-mono text-emerald-600 pt-1 flex items-center gap-1">
-            <span>↓ ${metrics.remediatedCostPer1k.toFixed(2)} USD</span>
-          </div>
-        </div>
       </div>
     </div>
   );
