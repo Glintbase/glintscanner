@@ -236,6 +236,8 @@ Scored requests send `Mozilla/5.0 (compatible; GlintbaseScanner/3.6; +https://gl
 
 **Signed requests (S8).** When `SCANNER_SIGNING_KEY` (an Ed25519 key) is configured on the scanner, every request the declared agent sends, including each redirect hop, carries Web Bot Auth headers: HTTP Message Signatures (RFC 9421) following draft-meunier-webbotauth-httpsig-protocol-02 §5.2, covering `@authority` and `signature-agent`, with `created`, `expires` (+300 s), `keyid` (RFC 7638 JWK thumbprint), `alg="ed25519"`, a 64-byte nonce and `tag="web-bot-auth"`, and `Signature-Agent: sig1="https://scan.glintbase.dev"`. The public key is served at `https://scan.glintbase.dev/.well-known/http-message-signatures-directory` (draft-meunier-webbotauth-httpsig-directory-00), which answers 404 until a key is configured. Requests made with the browser identity are never signed. **Evidence:** Glintbase's E6 study (Silent Wall, Part C: does a signature open the wall? forthcoming) sent the same honest identity signed and unsigned to the same frozen sample and found that signing changed no edge decision. Signing therefore has no expected effect on scores; it makes the scanner's identity verifiable.
 
+As of 2026-12-22 no signing key is configured on the hosted scanner, so its requests are unsigned and the key directory returns 404 until one is.
+
 ## Changes from ARS 3.3
 
 - **S5:** `.well-known` responses are checked against a random control path; catch-all HTML and JSON stubs no longer pass (UCP and AP2 passed on them in 3.3).
@@ -264,5 +266,5 @@ Because rules and measured inputs changed, **`ars-3.4.0` scores are not compared
 - **MCP Apps:** only the first declared UI resource is read.
 - **GraphQL:** only `/graphql` and `/api/graphql` on the scanned origin are tried.
 - **Registry availability, GitHub owner match, OpenAPI discovery, one network vantage point, endpoint choice, auth-gated MCP without RFC 9728, the weight of an absent MCP server, archetype-driven rubric:** unchanged from ARS 3.3.
-- **Signed, not registered:** requests are signed and verifiable against the key directory, but the scanner does not come from published IP ranges and is not registered in any edge's verified-bot programme, so edges may still treat it as an unverified agent.
+- **Signed, not registered:** once signing is switched on, requests are signed and verifiable against the key directory, but the scanner does not come from published IP ranges and is not registered in any edge's verified-bot programme, so edges may still treat it as an unverified agent.
 - **No real tool calls:** because the scanner never calls a real tool, it cannot observe whether a tool's declared schema matches what it accepts (`mcp-honest-schemas`).
