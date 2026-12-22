@@ -79,7 +79,7 @@ export const ALL_CHECKS: CheckDefinition[] = [
     tier: 'recommended',
     targetKind: 'generic',
     evaluatorMode: 'both',
-    description: 'Validates presence of cryptographic signatures or attestation blocks in ARD catalog.',
+    description: 'Reserved for a verifiable ARD signature or attestation. The ARD drafts define no verification format yet, so a declared trustManifest is reported as not verified and earns no points.',
   },
   {
     id: 'wikipedia-presence',

@@ -107,23 +107,16 @@ Maximum Token Budget: 25,000 tokens (Recommended: 2,000 - 8,000 tokens).
 
 ## 2. /.well-known/ard.json Standard
 
-Agentic Resource Discovery (ARD v0.91) defines machine-verifiable discovery metadata:
+Agent Resource Discovery (IETF drafts, October 2026) lists a site's agent-facing resources at \`/.well-known/ard.json\` (served as \`application/ard+json\`, at most one redirect, plus a \`Link: </.well-known/ard.json>; rel="ard"\` header). Every entry needs \`identifier\`, \`displayName\`, \`type\` and exactly one of \`url\` or \`data\`. The older shape (\`ardVersion\`, \`urn:air\`, \`endpoints\`) no longer counts. List only resources that exist; a \`trustManifest\` or signature block earns nothing, because ARD defines no way to verify one.
 \`\`\`json
 {
-  "ardVersion": "0.91",
-  "urn": "urn:air:example.com:core",
   "name": "Example API",
-  "description": "Autonomous developer platform for cloud services.",
-  "endpoints": {
-    "llms": "/llms.txt",
-    "auth": "/auth.md",
-    "mcp": "/api/mcp",
-    "openapi": "/openapi.json"
-  },
-  "trustManifest": {
-    "signedBy": "security@example.com",
-    "algorithm": "Ed25519"
-  }
+  "description": "Developer platform for cloud services.",
+  "entries": [
+    { "identifier": "example.com:llms-txt", "displayName": "llms.txt index", "type": "llms-txt", "mediaType": "text/plain", "url": "https://example.com/llms.txt" },
+    { "identifier": "example.com:openapi", "displayName": "OpenAPI spec", "type": "openapi", "mediaType": "application/json", "url": "https://example.com/openapi.json" },
+    { "identifier": "example.com:mcp", "displayName": "MCP server", "type": "application/mcp-server-card+json", "url": "https://example.com/.well-known/mcp/server-card.json" }
+  ]
 }
 \`\`\`
 `,

@@ -240,6 +240,7 @@ As of 2026-12-22 no signing key is configured on the hosted scanner, so its requ
 
 ## Changes from ARS 3.3
 
+- **Fix (2026-12-22), no version change:** `ard-trust-manifest` (2-pt bonus) used to pass whenever `ard.json` contained a `trustManifest`, `signature` or `attestation` field, and reported it as verified. The ARD drafts define no way to verify such a block, so a declaration is now reported as not verified (`skip`) and earns nothing. None of the 116 scored leaderboard companies had passed it, so no leaderboard score changes.
 - **S5:** `.well-known` responses are checked against a random control path; catch-all HTML and JSON stubs no longer pass (UCP and AP2 passed on them in 3.3).
 - **S2:** `ard-catalog` follows the IETF ARD drafts of 2026-10-30 (well-known with one redirect, `Link: rel="ard"`, `<link rel="ard">`, the `entries` shape); pre-draft `urn:air` files no longer pass; the AI Catalog fallback is kept. `ard-entries-valid` uses the draft's entry rules.
 - **S1:** new reported check `content-signal-consistency`.

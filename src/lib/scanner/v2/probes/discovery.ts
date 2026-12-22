@@ -380,20 +380,7 @@ export async function probeDiscovery(
   });
 
   // Check: ard-trust-manifest (2 pts, bonus)
-  let hasTrustManifest = false;
-  if (parsedArd) {
-    hasTrustManifest = Boolean(parsedArd.trustManifest || parsedArd.signature || parsedArd.attestation);
-  }
-  results.push({
-    checkId: 'ard-trust-manifest',
-    status: hasTrustManifest ? 'pass' : 'na',
-    earnedPoints: hasTrustManifest ? 2 : 0,
-    maxPoints: 2,
-    isBonus: true,
-    message: hasTrustManifest
-      ? 'Cryptographic trust manifest / attestation verified in ARD catalog'
-      : 'No cryptographic trust manifest declared (bonus skipped)',
-  });
+  results.push(evaluateArdTrustManifest(parsedArd));
 
   // ========================================================
   // 3. MCP Registry Branding (registry-branding)
@@ -628,5 +615,27 @@ export async function probeDiscovery(
       foundAgentCard,
       url: registryUrl,
     },
+  };
+}
+
+/**
+ * ard-trust-manifest. The IETF ARD drafts define no signature or attestation
+ * format, so a declared `trustManifest` / `signature` / `attestation` block
+ * cannot be verified. Evidence-only scoring: a declaration alone earns nothing.
+ * Declared → skip (not verified); absent → na. The 2 bonus points stay
+ * unreachable until a verifiable format exists.
+ */
+export function evaluateArdTrustManifest(parsedArd: unknown): CheckResult {
+  const ard = parsedArd && typeof parsedArd === 'object' ? (parsedArd as Record<string, unknown>) : null;
+  const declared = Boolean(ard && (ard.trustManifest || ard.signature || ard.attestation));
+  return {
+    checkId: 'ard-trust-manifest',
+    status: declared ? 'skip' : 'na',
+    earnedPoints: 0,
+    maxPoints: 2,
+    isBonus: true,
+    message: declared
+      ? 'ARD declares a trust manifest or signature, but ARD defines no way to verify one, so it is not verified and earns no points'
+      : 'No trust manifest declared in ARD (bonus skipped)',
   };
 }
