@@ -435,9 +435,9 @@ export default function Home() {
                 {/* Column 1: Recently Scanned */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between border-b border-white/5 pb-3">
-                    <h3 className="text-[10px] text-white/40 uppercase tracking-[0.3em] font-mono font-bold">
+                    <h2 className="text-[10px] text-white/40 uppercase tracking-[0.3em] font-mono font-bold">
                       Recently Scanned Ecosystems
-                    </h3>
+                    </h2>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {recentScans.map((ex, idx) => (
@@ -466,9 +466,9 @@ export default function Home() {
                 {/* Column 2: Top 5 rankings */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between border-b border-white/5 pb-3">
-                    <h3 className="text-[10px] text-white/40 uppercase tracking-[0.3em] font-mono font-bold">
+                    <h2 className="text-[10px] text-white/40 uppercase tracking-[0.3em] font-mono font-bold">
                       Top 5 Agent-Native Ecosystems
-                    </h3>
+                    </h2>
                     <Link
                       href="/leaderboard"
                       className="text-[9px] font-mono text-[#FF3300] hover:text-[#FF3300]/80 uppercase tracking-wider font-bold transition-colors"
@@ -511,7 +511,7 @@ export default function Home() {
                     ARS 3.4 Architecture
                   </div>
                   <h2 className="text-3xl font-black uppercase tracking-tight text-white font-mono">
-                    Sub-5s Machine Readiness Standard
+                    How an ARS 3.4 Scan Works
                   </h2>
                   <p className="text-sm text-white/40 leading-relaxed font-sans">
                     Deterministic parallel probe suite, dynamic archetype denominator scaling, and live races of real AI agents on your own site.

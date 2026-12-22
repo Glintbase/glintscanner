@@ -44,6 +44,7 @@ ${HOSTED_MCP_TOOLS.map(([name, description]) => `- \`${name}\`: ${description}.`
 ## Optional
 
 - [Agent instructions](${SITE_URL}/agents.md): what agents can do here, limits and contact.
+- [Authentication](${SITE_URL}/auth.md): none needed; per-IP limits and error codes.
 - [Agent Resource Discovery](${SITE_URL}/.well-known/ard.json) · [security.txt](${SITE_URL}/.well-known/security.txt) · [Sitemap](${SITE_URL}/sitemap.xml)
 - [Glintbase](https://glintbase.dev/llms.txt): the company site, methodology, research and docs.
 - [Source code](https://github.com/Glintbase/glintscanner)

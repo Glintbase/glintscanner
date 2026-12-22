@@ -164,7 +164,7 @@ export default function MachineTopologyMap({
               ARS 3.4 Machine Topology Map
             </span>
             <span className="px-2 py-0.5 rounded text-[9px] bg-white/5 border border-white/10 text-white/50">
-              Sub-5s Discovered Surfaces
+              Discovered Surfaces
             </span>
           </div>
           <div className="text-xs text-white/40 mt-1">
