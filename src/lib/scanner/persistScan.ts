@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScanResult } from './core/runScan';
 import { scanLog } from './v2/scanLogger';
+import { publicUrl, redactUrlSecrets } from './shared/url';
 
 export function buildChecksPayload(result: ScanResult, scanId: string, companySlug: string) {
   return {
@@ -56,15 +57,18 @@ export interface PersistScanInput {
 export async function persistScan(supabaseAdmin: SupabaseClient, input: PersistScanInput): Promise<boolean> {
   const { result, url, scanId, companySlug } = input;
   const markLatest = input.markLatest !== false;
-  const checksPayload = buildChecksPayload(result, scanId, companySlug);
+  // A scanned URL may carry a secret in its query string (e.g. a ?bypass= token).
+  // Store only origin + path, and scrub the query from everything saved.
+  const savedUrl = publicUrl(result.url || url);
+  const checksPayload = redactUrlSecrets(buildChecksPayload(result, scanId, companySlug), result.url, url);
 
   // Soft-mark older scans for this company / URL as not latest.
   // Update both by company_slug and url to catch legacy rows where company_slug was NULL.
   const supersede: Array<[string, string]> = markLatest
     ? [
         ['company_slug', companySlug],
-        ['url', url],
-        ...(result.url && result.url !== url ? [['url', result.url] as [string, string]] : []),
+        ['url', publicUrl(url)],
+        ...(result.url && publicUrl(result.url) !== publicUrl(url) ? [['url', publicUrl(result.url)] as [string, string]] : []),
       ]
     : [];
   for (const [column, value] of supersede) {
@@ -77,7 +81,7 @@ export async function persistScan(supabaseAdmin: SupabaseClient, input: PersistS
 
   const insertRow: Record<string, unknown> = {
     id: scanId,
-    url: result.url,
+    url: savedUrl,
     score: result.score,
     checks: checksPayload,
     score_version: result.score_version,
@@ -93,15 +97,15 @@ export async function persistScan(supabaseAdmin: SupabaseClient, input: PersistS
   // Older schemas may lack some columns: retry with progressively slimmer rows.
   if (dbError && /column|score_version|company_slug|is_latest|status|dimension/i.test(dbError.message)) {
     const attempts: Record<string, unknown>[] = [
-      { id: scanId, url: result.url, score: result.score, checks: checksPayload, score_version: result.score_version, company_slug: companySlug, is_latest: markLatest },
+      { id: scanId, url: savedUrl, score: result.score, checks: checksPayload, score_version: result.score_version, company_slug: companySlug, is_latest: markLatest },
     ];
     // Slimmer rows drop is_latest (the column default would mark them latest), so only
     // use them for canonical scans.
     if (markLatest) {
       attempts.push(
-        { id: scanId, url: result.url, score: result.score, checks: checksPayload, company_slug: companySlug },
-        { id: scanId, url: result.url, score: result.score, checks: checksPayload },
-        { url: result.url, score: result.score, checks: checksPayload },
+        { id: scanId, url: savedUrl, score: result.score, checks: checksPayload, company_slug: companySlug },
+        { id: scanId, url: savedUrl, score: result.score, checks: checksPayload },
+        { url: savedUrl, score: result.score, checks: checksPayload },
       );
     }
     for (const row of attempts) {

@@ -108,3 +108,58 @@ export function registrableDomain(hostname: string): string {
 export function brandFromHostname(hostname: string): string {
   return registrableDomain(hostname).split('.')[0] || hostname;
 }
+
+/**
+ * The URL as it may be stored or shown publicly: origin + path, with no query
+ * string or fragment. A scanned URL can carry a secret (for example a
+ * deployment-protection `?bypass=` token); the scan may use it, but it must
+ * never be persisted or displayed.
+ */
+export function publicUrl(rawUrl: string): string {
+  const input = (rawUrl || '').trim();
+  if (!input) return '';
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return input.split(/[?#]/)[0];
+  }
+}
+
+/**
+ * Remove every trace of `rawUrl`'s query string and fragment from a JSON-safe
+ * value: the raw and URL-encoded query/fragment, and any parameter value of
+ * 6+ characters (raw or encoded) wherever it appears. Returns a deep copy.
+ */
+export function redactUrlSecrets<T>(value: T, ...rawUrls: string[]): T {
+  const needles = new Set<string>();
+  for (const raw of rawUrls) {
+    if (!raw) continue;
+    let parsed: URL;
+    try {
+      parsed = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    } catch {
+      continue;
+    }
+    for (const part of [parsed.search, parsed.hash]) {
+      if (part && part.length > 1) {
+        needles.add(part);
+        needles.add(encodeURIComponent(part));
+      }
+    }
+    parsed.searchParams.forEach((v) => {
+      if (v.length >= 6) {
+        needles.add(v);
+        needles.add(encodeURIComponent(v));
+      }
+    });
+  }
+  if (needles.size === 0 || value === undefined) return value;
+  let text = JSON.stringify(value);
+  // Longest first, so a whole query string goes before the values inside it.
+  for (const needle of [...needles].sort((a, b) => b.length - a.length)) {
+    const jsonSafe = JSON.stringify(needle).slice(1, -1);
+    text = text.split(jsonSafe).join('');
+  }
+  return JSON.parse(text) as T;
+}
