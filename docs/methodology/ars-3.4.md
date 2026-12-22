@@ -255,6 +255,15 @@ As of 2026-12-22 no signing key is configured on the hosted scanner, so its requ
 
 Because rules and measured inputs changed, **`ars-3.4.0` scores are not compared with `ars-3.3.x` scores**, and neither are coverage figures.
 
+## Patch ars-3.4.1 (2026-12-22)
+
+Two measurement fixes after a self-scan of glintbase.dev scored 82/B and then 87/A seconds later:
+
+- **robots.txt:** a request that gets no response, HTTP 429 or a 5xx is retried once. If it fails again, `robots-ai-policy-quality` and `robots-oai-searchbot` are `skip` ("not observed"). Before, a dropped request was scored as "No robots.txt detected", which cost a site with a valid robots.txt up to 2 base and 2 bonus points. A real 404 is still "no robots.txt".
+- **`response-latency-p95`:** a homepage that takes 1.5 s or more on the first request gets one more timed request, and the faster sample counts. The message shows both.
+
+No other rule changed. `ars-3.4.1` scores are kept apart from `ars-3.4.0` scores like any other version change, so the leaderboard is rescanned.
+
 ## Known limitations
 
 - **No outcome validation** (see top). This includes the gate cap, the layer weights, and the thresholds introduced here (90% alt coverage).

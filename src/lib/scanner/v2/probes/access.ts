@@ -407,7 +407,19 @@ export async function probeAccess(
   const homeRes: FetchResourceResult = localContext?.isLocalCodebase
     ? localDummy({ ok: Boolean(localContext?.pageContent), body: localContext?.pageContent || '', httpStatus: localContext?.pageContent ? 200 : 404 })
     : await fetchHomepage(targetUrl);
-  const latency = Date.now() - startTime;
+  const firstLatency = Date.now() - startTime;
+  // One slow sample (often our own host busy with the parallel probes) used to fail the check.
+  // A slow first response gets one more timed request; the faster sample counts (ARS 3.4.1).
+  let latency = firstLatency;
+  let latencySamples = 1;
+  if (!localContext?.isLocalCodebase && homeRes.ok && firstLatency >= 1500) {
+    const t0 = Date.now();
+    const again = await fetchResource(targetUrl, { timeoutMs: 5000, maxBytes: 200_000 }).catch(() => null);
+    if (again?.ok) {
+      latency = Math.min(firstLatency, Date.now() - t0);
+      latencySamples = 2;
+    }
+  }
   let rawHtml = homeRes.body || '';
   if (!rawHtml && localContext?.isLocalCodebase && localContext?.pageContent) {
     rawHtml = localContext.pageContent;
@@ -1110,7 +1122,9 @@ export async function probeAccess(
     earnedPoints: latency < 1500 ? 1 : 0,
     maxPoints: 1,
     isBonus: false,
-    message: `TTFB response time: ${latency}ms`,
+    message: latencySamples > 1
+      ? `TTFB response time: ${latency}ms (faster of 2 samples; first was ${firstLatency}ms)`
+      : `TTFB response time: ${latency}ms`,
   });
 
   const statusAccurate = homeRes.httpStatus !== undefined && homeRes.httpStatus >= 200 && homeRes.httpStatus < 400;

@@ -59,6 +59,19 @@ async function resilientFetch(url: string, timeoutMs: number = 3500): Promise<{ 
   }
 }
 
+/** No response (0), rate limiting or a server error: the resource's existence was not observed. */
+export function isTransientStatus(status: number): boolean {
+  return status === 0 || status === 429 || status >= 500;
+}
+
+/** robots.txt with one retry after a transient failure (one dropped request used to cost ~5 points). */
+async function fetchRobotsTxt(origin: string) {
+  const first = await resilientFetch(`${origin}/robots.txt`, 3500);
+  if (first.ok || !isTransientStatus(first.status)) return first;
+  await new Promise((r) => setTimeout(r, 500));
+  return resilientFetch(`${origin}/robots.txt`, 5000);
+}
+
 /** An HTML page served at a plain-text path (SPA fallback / soft 404), not the file itself. */
 export function looksLikeHtmlDocument(body: string, contentType?: string | null): boolean {
   if ((contentType || '').toLowerCase().includes('text/html')) return true;
@@ -130,7 +143,10 @@ export async function probeDiscovery(
   // ========================================================
   const robotsRes = localContext?.robotsContent
     ? { ok: true, body: localContext.robotsContent, status: 200 }
-    : (localContext?.isLocalCodebase ? { ok: false, body: '', status: 404 } : await resilientFetch(`${origin}/robots.txt`, 3500));
+    : (localContext?.isLocalCodebase ? { ok: false, body: '', status: 404 } : await fetchRobotsTxt(origin));
+  // A network error, timeout, 5xx or 429 says nothing about whether robots.txt exists (ARS 3.4.1):
+  // such checks are "not observed" (skip), not "missing".
+  const robotsUnobserved = !robotsRes.ok && isTransientStatus(robotsRes.status);
   const robotsPolicy = {
     found: false,
     aiFriendly: false,
@@ -215,6 +231,25 @@ export async function probeDiscovery(
   const robotsPassed = robotsPolicy.found && robotsPolicy.aiFriendly;
   const isPartial = robotsPolicy.found && robotsPolicy.botsBlocked.length > 0 && robotsPolicy.botsAllowed.length > 0;
 
+  if (robotsUnobserved) {
+    const why = robotsRes.status ? `HTTP ${robotsRes.status}` : 'no response';
+    results.push({
+      checkId: 'robots-ai-policy-quality',
+      status: 'skip',
+      earnedPoints: 0,
+      maxPoints: 2,
+      isBonus: false,
+      message: `Not observed: robots.txt request failed twice (${why})`,
+    });
+    results.push({
+      checkId: 'robots-oai-searchbot',
+      status: 'skip',
+      earnedPoints: 0,
+      maxPoints: 2,
+      isBonus: true,
+      message: `Not observed: robots.txt request failed twice (${why})`,
+    });
+  } else {
   results.push({
     checkId: 'robots-ai-policy-quality',
     status: robotsPassed ? 'pass' : (isPartial ? 'warn' : (robotsPolicy.found ? 'fail' : 'warn')),
@@ -255,6 +290,7 @@ export async function probeDiscovery(
       ? 'robots.txt explicitly permits or does not restrict OAI-SearchBot for search-indexed agent answers'
       : 'OAI-SearchBot is blocked or restricted in robots.txt (preventing ChatGPT search answers)',
   });
+  }
 
   // ========================================================
   // 2. ARD & Agent Catalogs (.well-known/ard.json, ai-catalog.json)
